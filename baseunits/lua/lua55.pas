@@ -23,7 +23,7 @@
 ** $Id: lauxlib.h $
 ** $Id: lualib.h $
 ** Lua - A Scripting Language
-** Lua.org, PUC-Rio, Brazil (http://www.lua.org)
+** Lua.org, PUC-Rio, Brazil (https://www.lua.org)
 ** See Copyright Notice at the end of this file
 *)
 (*
@@ -115,6 +115,7 @@ const
 {$ENDIF}
 
 const
+   LUA_AUTHORS             = 'R. Ierusalimschy, L. H. de Figueiredo, W. Celes';
    LUA_VERSION_NUM         = 505;
    LUA_VERSION_RELEASE_NUM = (LUA_VERSION_NUM * 100 + 1);
 
@@ -146,7 +147,7 @@ type
 {$ELSE} // Delphi
   {$IF CompilerVersion < 18}
    lua_Integer  = Int64;
-   lua_Unsigned = Int64;
+   lua_Unsigned = UInt64;
   {$ELSE}
    lua_Integer  = Int64;
    lua_Unsigned = UInt64;
@@ -343,8 +344,7 @@ procedure lua_call(L: Plua_State; nargs, nresults: Integer); inline;
 function lua_pcallk(L: Plua_State; nargs, nresults, errfunc: Integer; ctx: lua_KContext; k: lua_KFunction): Integer; cdecl;
 function lua_pcall(L: Plua_State; nargs, nresults, errf: Integer): Integer; inline;
 function lua_load(L: Plua_State; reader: lua_Reader; dt: Pointer; const chunkname, mode: PAnsiChar): Integer; cdecl;
-function lua_dump(L: Plua_State; writer: lua_Writer; data: Pointer; strip: Integer): Integer; cdecl; overload;
-function lua_dump(L: Plua_State; writer: lua_Writer; data: Pointer): Integer; inline; overload;
+function lua_dump(L: Plua_State; writer: lua_Writer; data: Pointer; strip: Integer): Integer; cdecl;
 
 // coroutine functions
 function lua_yieldk(L: Plua_State; nresults: Integer; ctx: lua_KContext; k: lua_KFunction): Integer; cdecl;
