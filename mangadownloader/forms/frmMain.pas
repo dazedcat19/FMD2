@@ -2496,7 +2496,7 @@ begin
   AddToAboutStatus('WidgetSet', GetWidgetSetName);
   AddToAboutStatus('Target CPU-OS', GetTargetCPU_OS);
   AddToAboutStatus('Build Time', GetBuildTime);
-  AddToAboutStatus('Lua Version', lua_release);
+  AddToAboutStatus('Lua Version', GetLuaVersion);
   if SQLiteLibraryHandle = 0 then InitializeSqlite();
   if SQLiteLibraryHandle <> 0 then try AddToAboutStatus('SQLite Version', sqlite3_version()); except end;
 

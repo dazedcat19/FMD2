@@ -115,9 +115,17 @@ const
 {$ENDIF}
 
 const
-   LUA_AUTHORS             = 'R. Ierusalimschy, L. H. de Figueiredo, W. Celes';
+   LUA_VERSION_MAJOR       = '5';
+   LUA_VERSION_MINOR       = '5';
+   LUA_VERSION_RELEASE     = '1';
+
    LUA_VERSION_NUM         = 505;
    LUA_VERSION_RELEASE_NUM = (LUA_VERSION_NUM * 100 + 1);
+
+   LUA_VERSION_            = 'Lua ' + LUA_VERSION_MAJOR + '.' + LUA_VERSION_MINOR; // LUA_VERSION was suffixed by '_' for avoiding name collision
+   LUA_RELEASE             = LUA_VERSION_ + '.' + LUA_VERSION_RELEASE;
+   LUA_COPYRIGHT           = LUA_RELEASE + '  Copyright (C) 1994-2026 Lua.org, PUC-Rio';
+   LUA_AUTHORS             = 'R. Ierusalimschy, L. H. de Figueiredo, W. Celes';
 
    //* mark for precompiled code ('<esc>Lua') */
    LUA_SIGNATURE           = #27'Lua';
@@ -667,7 +675,7 @@ function luaopen_package(L: Plua_State): Integer; cdecl;
 procedure luaL_openselectedlibs(L: Plua_State; load, preload: Integer); cdecl;
 procedure luaL_openlibs(L: Plua_State); inline;
 
-function lua_release: AnsiString;
+function GetLuaVersion: AnsiString;
 
 implementation
 
@@ -679,7 +687,7 @@ var
   lua_ident: array[0..0] of AnsiChar; external LUA_LIB_NAME;
 {$ENDIF}
 
-function lua_release: AnsiString;
+function GetLuaVersion: AnsiString;
 const
   IDENT_PREFIX = '$LuaVersion: ';
 var
@@ -709,7 +717,6 @@ begin
 {$ENDIF}
   if Result = '' then
   begin
-    // fallback: version number only (lua_version ignores its state), e.g. 505 -> '5.5'
     n := Trunc(lua_version(nil));
     Result := IntToStr(n div 100) + '.' + IntToStr(n mod 100);
   end;
