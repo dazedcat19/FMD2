@@ -1,4 +1,14 @@
 ----------------------------------------------------------------------------------------------------
+-- Local Constants
+----------------------------------------------------------------------------------------------------
+
+local DOMAINS = {
+	'https://comix.li',
+	'https://comix.st',
+	'https://comix.ws',
+}
+
+----------------------------------------------------------------------------------------------------
 -- Helper Functions
 ----------------------------------------------------------------------------------------------------
 
@@ -337,6 +347,49 @@ local function IsTimedOut(output)
 	return output:find('Timed out waiting', 1, true) ~= nil
 end
 
+-- Remembered working domain; reused only while the domain setting is unchanged.
+local working_domain, working_opt
+
+-- The domain requests should use right now.
+local function GetDomain()
+	local pinned = tonumber(MODULE.GetOption('domain')) or 0
+	if pinned >= 1 and pinned <= #DOMAINS then
+		return DOMAINS[pinned]
+	end
+
+	if working_domain then return working_domain end
+
+	return DOMAINS[1]
+end
+
+-- Remember the working domain for the next requests.
+local function SetDomain(d)
+	working_domain = d
+	working_opt = tonumber(MODULE.GetOption('domain')) or 0
+end
+
+-- Ordered list of domains to try for the next request.
+local function GetDomainCandidates()
+	local list, seen = {}, {}
+	local function add(d)
+		if d and d ~= '' and not seen[d] then
+			list[#list + 1] = d
+			seen[d] = true
+		end
+	end
+	local pinned = tonumber(MODULE.GetOption('domain')) or 0
+	if pinned >= 1 and pinned <= #DOMAINS then
+		add(DOMAINS[pinned])
+		return list
+	end
+	if working_domain and working_opt == pinned then
+		add(working_domain)
+	end
+	for _, d in ipairs(DOMAINS) do add(d) end
+
+	return list
+end
+
 local function RunBrowserScript(url, script_generator)
 	local nodejs = require 'utils.nodejs'
 	local flag_key = 'visible_' .. url
@@ -366,6 +419,26 @@ local function RunBrowserScript(url, script_generator)
 	return output
 end
 
+-- Load a page through the browser using the configured mirror fallback.
+local function RequestPage(urlpath, script_generator)
+	local json = require 'utils.json'
+	local output = ''
+	for _, d in ipairs(GetDomainCandidates()) do
+		output = RunBrowserScript(d .. urlpath, script_generator)
+		local ok, data = pcall(json.decode, output)
+		if ok and type(data) == 'table' and not data.error then
+			SetDomain(d)
+			return output
+		end
+	end
+
+	if not pcall(json.decode, output) then
+		output = '{"error":"Failed to load data from all domains"}'
+	end
+
+	return output
+end
+
 local function GetDirectoryPage(page)
 	local json = require 'utils.json'
 	local now = os.time()
@@ -374,7 +447,7 @@ local function GetDirectoryPage(page)
 	local timestamp = tonumber(MODULE.Storage[key .. '_time']) or 0
 
 	if output == '' or (now - timestamp) >= 900 then
-		output = RunBrowserScript(MODULE.RootURL .. '/browse?order%5Bcreated_at%5D=desc&page=' .. page, function(is_headless)
+		output = RequestPage('/browse?order%5Bcreated_at%5D=desc&page=' .. page, function(is_headless)
 			return GetMangaListFetchScript(page, is_headless)
 		end)
 
@@ -566,7 +639,7 @@ function GetInfo()
 	local timestamp = tonumber(MODULE.Storage[mid .. '_time']) or 0
 
 	if output == '' or (now - timestamp) >= 900 then
-		output = RunBrowserScript(MODULE.RootURL .. URL, function(is_headless)
+		output = RequestPage(URL, function(is_headless)
 			return GetChapterFetchScript(mid, is_headless)
 		end)
 		if not json.decode(output).error then
@@ -581,6 +654,8 @@ function GetInfo()
 		print(data.error)
 		return no_error
 	end
+
+	MANGAINFO.URL = GetDomain() .. URL
 
 	local info = data.info
 	if not info then return no_error end
@@ -612,7 +687,7 @@ function GetInfo()
 
 	MANGAINFO.Title     = info.title
 	MANGAINFO.AltTitles = table.concat(info.altTitles or {}, ', ')
-	MANGAINFO.CoverLink = MaybeFillHost(MODULE.RootURL, info.poster and info.poster.medium)
+	MANGAINFO.CoverLink = MaybeFillHost(GetDomain(), info.poster and info.poster.medium)
 	MANGAINFO.Authors   = table.concat(authors, ', ')
 	MANGAINFO.Artists   = table.concat(artists, ', ')
 	MANGAINFO.Genres    = table.concat(genres, ', ')
@@ -770,7 +845,7 @@ function GetPageNumber()
 	local json = require 'utils.json'
 	local output = MODULE.Storage[URL]
 	if output == '' then
-		output = RunBrowserScript(MODULE.RootURL .. URL, function(is_headless)
+		output = RequestPage(URL, function(is_headless)
 			return GetPageFetchScript(is_headless)
 		end)
 		if not json.decode(output).error then
@@ -848,7 +923,7 @@ function Init()
 	local m = NewWebsiteModule()
 	m.ID                       = '88a001d7619244ef98d13ecd869b8e64'
 	m.Name                     = 'Comix'
-	m.RootURL                  = 'https://comix.to'
+	m.RootURL                  = table.concat(DOMAINS, ' ')
 	m.Category                 = 'English'
 	m.OnGetDirectoryPageNumber = 'GetDirectoryPageNumber'
 	m.OnGetNameAndLink         = 'GetNameAndLink'
@@ -863,11 +938,15 @@ function Init()
 	local slang = fmd.SelectedLanguage
 	local translations = {
 		['en'] = {
+			['domain'] = 'Domain',
+			['autodomain'] = 'Auto',
 			['showbrowser'] = 'Show the browser window while loading pages',
 			['showscangroup'] = 'Show scanlation group',
 			['deduplicatechapters'] = 'Deduplicate chapters (prefer official chapters, followed by the highest-voted or most recent)'
 		},
 		['id_ID'] = {
+			['domain'] = 'Domain',
+			['autodomain'] = 'Otomatis',
 			['showbrowser'] = 'Tampilkan jendela peramban saat memuat halaman',
 			['showscangroup'] = 'Tampilkan grup scanlation',
 			['deduplicatechapters'] = 'Hapus bab ganda (utamakan bab resmi, diikuti oleh yang paling banyak mendapat suara atau terbaru)'
@@ -877,4 +956,10 @@ function Init()
 	m.AddOptionCheckBox('showbrowser', lang.showbrowser, false)
 	m.AddOptionCheckBox('showscangroup', lang.showscangroup, false)
 	m.AddOptionCheckBox('deduplicatechapters', lang.deduplicatechapters, false)
+
+	local domainitems = { lang.autodomain }
+	for i = 1, #DOMAINS do
+		domainitems[#domainitems + 1] = DOMAINS[i]:gsub('^https?://', '')
+	end
+	m.AddOptionComboBox('domain', lang.domain, table.concat(domainitems, '\r\n'), 0)
 end
