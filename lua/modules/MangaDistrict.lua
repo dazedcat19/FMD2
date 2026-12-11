@@ -3,21 +3,32 @@
 ----------------------------------------------------------------------------------------------------
 
 local Template = require 'templates.Madara'
+DirectoryPagination = '/new-releases/page/'
+DirectoryParameters = '/'
 
 ----------------------------------------------------------------------------------------------------
 -- Event Functions
 ----------------------------------------------------------------------------------------------------
 
+-- Get the page count of the manga list of the current website.
+function GetDirectoryPageNumber()
+	Template.GetDirectoryPageNumber()
+
+	return no_error
+end
+
 -- Get links and names from the manga list of the current website.
 function GetNameAndLink()
-	Template.GetNameAndLink()
+	Template.GetNameAndLinkWithPagination()
 
 	return no_error
 end
 
 -- Get info and chapter list for the current manga.
 function GetInfo()
+	HTTP.Cookies.Values['mtp_view'] = 'classic'
 	Template.GetInfo()
+	MANGAINFO.CoverLink = CreateTXQuery(HTTP.Document).XPathString('head(//div[@class="summary_image"]//img/(@data-default-src, @src))')
 
 	return no_error
 end
@@ -44,7 +55,9 @@ function Init()
 	m.Name                     = 'Manga District'
 	m.RootURL                  = 'https://mangadistrict.com'
 	m.Category                 = 'H-Sites'
+	m.OnGetDirectoryPageNumber = 'GetDirectoryPageNumber'
 	m.OnGetNameAndLink         = 'GetNameAndLink'
 	m.OnGetInfo                = 'GetInfo'
 	m.OnGetPageNumber          = 'GetPageNumber'
+	m.SortedList               = true
 end
