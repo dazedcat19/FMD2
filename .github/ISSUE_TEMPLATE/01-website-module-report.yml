@@ -1,17 +1,22 @@
 name: ⚠️ Website module report
-description: Report a website module issue
+description: Report a broken website module
 title: "[bug-website module] "
+labels: [Site Changed]
 body:
   - type: checkboxes
     attributes:
       label: Prerequisites
       description: To rule out invalid issues, confirm and check each one of the checkboxes.
       options:
-        - label: I'm using the latest version.
+        - label: I have searched [existing issues](https://github.com/dazedcat19/FMD2/issues) both open & closed, and confirm that this is a new unreported issue.
           required: true
-        - label: All website modules are up to date.
+        - label: If this is an issue with the application itself, I should choose [Bug report](https://github.com/dazedcat19/FMD2/issues/new/choose) instead.
           required: true
         - label: I'm able to see the manga within my standard browser.
+          required: true
+        - label: I'm using the latest version of the application.
+          required: true
+        - label: All website modules are up to date.
           required: true
 
   - type: input

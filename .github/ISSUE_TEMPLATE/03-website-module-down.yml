@@ -1,0 +1,40 @@
+name: ❌ Dead website report
+description: Report a dead website
+title: "[down-website module] "
+labels: [Site Down]
+body:
+  - type: checkboxes
+    attributes:
+      label: Prerequisites
+      description: To rule out invalid issues, confirm and check each one of the checkboxes.
+      options:
+        - label: I have searched [existing issues](https://github.com/dazedcat19/FMD2/issues) both open & closed, and confirm that this is a new unreported issue.
+          required: true
+        - label: I can confirm that the website is no longer operational.
+          required: true
+        - label: I'm using the latest version of the application.
+          required: true
+        - label: All website modules are up to date.
+          required: true
+
+  - type: input
+    attributes:
+      label: Name
+      placeholder: |
+        WebsiteName
+    validations:
+      required: true
+
+  - type: input
+    attributes:
+      label: Root URL
+      placeholder: |
+        https://example.com
+    validations:
+      required: true
+
+  - type: textarea
+    attributes:
+      label: Additional details
+      placeholder: |
+        Additional details and attachments about the website to remove the module.
