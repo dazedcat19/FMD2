@@ -24,8 +24,7 @@
 | Atsumaru | [![https://atsu.moe](https://img.shields.io/website?url=https://atsu.moe%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://atsu.moe)](https://atsu.moe) | OK | 28.09.2026 | - |
 | Azora Manga | [![https://azorafly.com](https://img.shields.io/website?url=https://azorafly.com%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://azorafly.com)](https://azorafly.com) | OK | 10.10.2026 | Paid chapters are hidden by default |
 | BacaKomik | [![https://bacakomik.net](https://img.shields.io/website?url=https://bacakomik.net%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://bacakomik.net)](https://bacakomik.net) | Broken | 02.11.2026 | https://bacakomik.my |
-| Batcave | [![https://batcave.biz](https://img.shields.io/website?url=https://batcave.biz%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://batcave.biz)](https://batcave.biz) | OK | 26.07.2026 | - |
-| BeeHentai | [![https://beehentai.com](https://img.shields.io/website?url=https://beehentai.com%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://beehentai.com)](https://beehentai.com) | OK | 27.04.2026 | - |
+| Batcave | [![https://batcave.biz](https://img.shields.io/website?url=https://batcave.biz%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://batcave.biz)](https://batcave.biz) | OK | 13.12.2026 | - |
 | Bokugen Translation | [![https://bokugents.com](https://img.shields.io/website?url=https://bokugents.com%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://bokugents.com)](https://bokugents.com) | Broken | 07.11.2026 | - |
 | Borat Scans | [![https://boratscans.com](https://img.shields.io/website?url=https://boratscans.com%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://boratscans.com)](https://boratscans.com) | OK | 07.11.2026 | Paid chapters are hidden |
 | BrainRotComics | [![https://brainrotcomics.com](https://img.shields.io/website?url=https://brainrotcomics.com%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://brainrotcomics.com)](https://brainrotcomics.com) | OK | 07.11.2026 | - |
@@ -36,7 +35,7 @@
 | Colorcito Scan (Afiliados) | [![https://colorcitotoons.site](https://img.shields.io/website?url=https://colorcitotoons.site%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://colorcitotoons.site)](https://colorcitotoons.site) | OK | 14.08.2026 | - |
 | Colorcito Scan | [![https://coloresito.site](https://img.shields.io/website?url=https://coloresito.site%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://coloresito.site)](https://coloresito.site) | OK | 14.08.2026 | - |
 | ColoredManga | [![https://coloredmanga.com](https://img.shields.io/website?url=https://coloredmanga.com%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://coloredmanga.com)](https://coloredmanga.com) | Broken | 31.07.2025 | - |
-| Com-X | [![https://com-x.life](https://img.shields.io/website?url=https://com-x.life%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://com-x.life)](https://com-x.life) | OK | 26.07.2026 | - |
+| Com-X | [![https://com-x.life](https://img.shields.io/website?url=https://com-x.life%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://com-x.life)](https://com-x.life) | OK | 13.12.2026 | - |
 | Comic Seasons | [![https://comic-seasons.com](https://img.shields.io/website?url=https://comic-seasons.com%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://comic-seasons.com)](https://comic-seasons.com) | OK | 21.11.2026 | - |
 | Comicaso | [![https://comicaso.site](https://img.shields.io/website?url=https://comicaso.site%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://comicaso.site)](https://comicaso.site) | OK | 20.11.2026 | - |
 | ComicK | [![https://comick.live](https://img.shields.io/website?url=https://comick.live%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://comick.live)](https://comick.live) | OK | 09.11.2026 | Clone version. Manga list is broken |
@@ -57,7 +56,7 @@
 | Dragon Tea | [![https://dragontea.ink](https://img.shields.io/website?url=https://dragontea.ink%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://dragontea.ink)](https://dragontea.ink) | OK | 07.11.2026 | - |
 | Dragon Translation | [![https://dragontranslation.org](https://img.shields.io/website?url=https://dragontranslation.org%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://dragontranslation.org)](https://dragontranslation.org) | OK | 24.11.2026 | - |
 | Drake Scans | [![https://drakecomic.net](https://img.shields.io/website?url=https://drakecomic.net%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://drakecomic.net)](https://drakecomic.net) | OK | 29.08.2026 | - |
-| DreamTeams | [![https://dreamteams.space](https://img.shields.io/website?url=https://dreamteams.space%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://dreamteams.space)](https://dreamteams.space) | OK | 12.03.2026 | - |
+| DreamTeams | [![https://dreamteams.space](https://img.shields.io/website?url=https://dreamteams.space%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://dreamteams.space)](https://dreamteams.space) | OK | 13.12.2026 | - |
 | DynastyScans | [![https://dynasty-scans.com](https://img.shields.io/website?url=https://dynasty-scans.com%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://dynasty-scans.com)](https://dynasty-scans.com) | OK | 02.11.2026 | - |
 | E-Hentai | [![https://e-hentai.org](https://img.shields.io/website?url=https://e-hentai.org%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://e-hentai.org)](https://e-hentai.org) | OK | 02.11.2026 | - |
 | Ego Toons | [![https://egotoons.com](https://img.shields.io/website?url=https://egotoons.com%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://egotoons.com)](https://egotoons.com) | Broken | 14.07.2025 | - |
@@ -67,10 +66,10 @@
 | Ero18x | [![https://ero18x.com](https://img.shields.io/website?url=https://ero18x.com%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://ero18x.com)](https://ero18x.com) | Broken | 26.08.2025 | - |
 | EternalMangas | [![https://eternalmangas.org](https://img.shields.io/website?url=https://eternalmangas.org%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://eternalmangas.org)](https://eternalmangas.org) | OK | 10.10.2026 | Paid chapters are hidden by default |
 | ExHentai | [![https://exhentai.org](https://img.shields.io/website?url=https://exhentai.org%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://exhentai.org)](https://exhentai.org) | OK | 02.11.2026 | - |
-| EZ Manga | [![https://ezmanga.org](https://img.shields.io/website?url=https://ezmanga.org%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://ezmanga.org)](https://ezmanga.org) | OK | 05.04.2026 | Paid chapters are hidden by default |
+| EZ Manga | [![https://ezmanga.org](https://img.shields.io/website?url=https://ezmanga.org%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://ezmanga.org)](https://ezmanga.org) | OK | 13.12.2026 | Paid chapters are hidden by default |
 | FanFox | [![https://fanfox.net](https://img.shields.io/website?url=https://fanfox.net%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://fanfox.net)](https://fanfox.net) | OK | 12.12.2024 | - |
 | Feel Web | [![https://feelweb.jp](https://img.shields.io/website?url=https://feelweb.jp%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://feelweb.jp)](https://feelweb.jp) | OK | 21.11.2026 | - |
-| Flame Comics | [![https://flamecomics.xyz](https://img.shields.io/website?url=https://flamecomics.xyz%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://flamecomics.xyz)](https://flamecomics.xyz) | OK | 07.02.2026 | - |
+| Flame Comics | [![https://flamecomics.xyz](https://img.shields.io/website?url=https://flamecomics.xyz%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://flamecomics.xyz)](https://flamecomics.xyz) | OK | 13.12.2026 | - |
 | GDScans | [![https://gdscans.com](https://img.shields.io/website?url=https://gdscans.com%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://gdscans.com)](https://gdscans.com) | OK | 07.11.2026 | - |
 | Genz Toons | [![https://genztoons.org](https://img.shields.io/website?url=https://genztoons.org%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://genztoons.org)](https://genztoons.org) | OK | 10.12.2026 | Paid chapters are hidden by default |
 | Gntai | [![http://www.gntai.net](https://img.shields.io/website?url=http://www.gntai.net%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=http://www.gntai.net)](http://www.gntai.net) | Broken | 02.11.2026 | - |
@@ -86,20 +85,20 @@
 | Hentai20 | [![https://hentai20.io](https://img.shields.io/website?url=https://hentai20.io%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://hentai20.io)](https://hentai20.io) | OK | 07.11.2026 | - |
 | Hentai2Read | [![https://hentai2read.com](https://img.shields.io/website?url=https://hentai2read.com%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://hentai2read.com)](https://hentai2read.com) | OK | 23.10.2026 | - |
 | Hentaidexy | [![https://dexyscan.com](https://img.shields.io/website?url=https://dexyscan.com%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://dexyscan.com)](https://dexyscan.com) | Broken | 01.08.2025 | Images don't load in the browser |
-| Hentaiera | [![https://hentaiera.com/](https://img.shields.io/website?url=https://hentaiera.com%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://hentaiera.com)](https://hentaiera.com) | OK | 12.04.2026 | - |
+| Hentaiera | [![https://hentaiera.com/](https://img.shields.io/website?url=https://hentaiera.com%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://hentaiera.com)](https://hentaiera.com) | OK | 13.12.2026 | - |
 | HentaiForce | [![https://hentaiforce.net](https://img.shields.io/website?url=https://hentaiforce.net%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://hentaiforce.net)](https://hentaiforce.net) | OK | 02.11.2026 | - |
 | HentaiFox | [![https://hentaifox.com](https://img.shields.io/website?url=https://hentaifox.com%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://hentaifox.com)](https://hentaifox.com) | OK | 09.11.2026 | - |
 | HentaiHand | [![https://hentaihand.com](https://img.shields.io/website?url=https://hentaihand.com%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://hentaihand.com)](https://hentaihand.com) | OK | 09.11.2026 | - |
 | HentaiHere | [![https://hentaihere.com](https://img.shields.io/website?url=https://hentaihere.com%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://hentaihere.com)](https://hentaihere.com) | Broken | 02.11.2026 | - |
 | HentaiLib | [![https://hentailib.me](https://img.shields.io/website?url=https://hentailib.me%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://hentailib.me)](https://hentailib.me) | OK | 15.03.2026 | Authorization code is required. See [here](https://github.com/dazedcat19/FMD2/issues/1834#issuecomment-2590512862) |
-| HentaiNexus | [![https://hentainexus.com](https://img.shields.io/website?url=https://hentainexus.com%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://hentainexus.com)](https://hentainexus.com) | OK | 24.06.2026 | - |
+| HentaiNexus | [![https://hentainexus.com](https://img.shields.io/website?url=https://hentainexus.com%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://hentainexus.com)](https://hentainexus.com) | OK | 13.12.2026 | - |
 | HentaiRead | [![https://hentairead.com](https://img.shields.io/website?url=https://hentairead.com%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://hentairead.com)](https://hentairead.com) | OK | 09.11.2026 | - |
 | HentaiSlayer | [![https://hentaislayer.net](https://img.shields.io/website?url=https://hentaislayer.net%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://hentaislayer.net)](https://hentaislayer.net) | OK | 02.11.2026 | - |
 | HenTalk | [![https://hentalk.pw](https://img.shields.io/website?url=https://hentalk.pw%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://hentalk.pw)](https://hentalk.pw) | Broken | 02.11.2026 | - |
 | Hijala Scans | [![https://en-hijala.com](https://img.shields.io/website?url=https://en-hijala.com%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://en-hijala.com)](https://en-hijala.com) | OK | 10.10.2026 | Paid chapters are hidden by default |
-| HiperDEX | [![https://hiperdex.com](https://img.shields.io/website?url=https://hiperdex.com%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://hiperdex.com)](https://hiperdex.com) | OK | 17.07.2026 | - |
-| HiperTOON | [![https://hipertoon.com](https://img.shields.io/website?url=https://hipertoon.com%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://hipertoon.com)](https://hipertoon.com) | OK | 17.07.2026 | - |
-| Hitomi | [![https://hitomi.la](https://img.shields.io/website?url=https://hitomi.la%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://hitomi.la)](https://hitomi.la) | OK | 13.03.2026 | - |
+| HiperDEX | [![https://hiperdex.com](https://img.shields.io/website?url=https://hiperdex.com%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://hiperdex.com)](https://hiperdex.com) | OK | 13.12.2026 | - |
+| HiperTOON | [![https://hipertoon.com](https://img.shields.io/website?url=https://hipertoon.com%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://hipertoon.com)](https://hipertoon.com) | OK | 13.12.2026 | - |
+| Hitomi | [![https://hitomi.la](https://img.shields.io/website?url=https://hitomi.la%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://hitomi.la)](https://hitomi.la) | OK | 13.12.2026 | - |
 | Hive Scans | [![https://hivetoons.org](https://img.shields.io/website?url=https://hivetoons.org%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://hivetoons.org)](https://hivetoons.org) | OK | 09.11.2026 | Paid chapters are hidden by default |
 | Ikigai Mangas | [![https://visualikigai.cmpunjabrashancard.pk](https://img.shields.io/website?url=https://visualikigai.cmpunjabrashancard.pk%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://visualikigai.cmpunjabrashancard.pk)](https://visualikigai.cmpunjabrashancard.pk) | OK | 01.10.2026 | - |
 | Ikiru | [![https://09.ikiru.wtf](https://img.shields.io/website?url=https://09.ikiru.wtf%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://09.ikiru.wtf)](https://09.ikiru.wtf) | OK | 24.10.2026 | - |
@@ -112,9 +111,9 @@
 | Japscan | [![http://www.japscan.co](https://img.shields.io/website?url=http://www.japscan.co%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=http://www.japscan.co)](http://www.japscan.co) | Broken | 02.11.2026 | https://www.japscan.foo |
 | JManga | [![https://jmanga.mx](https://img.shields.io/website?url=https://jmanga.mx%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://jmanga.mx)](https://jmanga.mx) | Broken | 21.01.2025 | https://jmanga.cloud |
 | Kagane | [![https://kagane.moe](https://img.shields.io/website?url=https://kagane.moe%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://kagane.moe)](https://kagane.moe) | OK | 09.11.2026 | - |
-| KaliScanCom | [![https://kaliscan.com](https://img.shields.io/website?url=https://kaliscan.com%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://kaliscan.com)](https://kaliscan.com) | OK | 27.04.2026 | - |
-| KaliScanIo | [![https://kaliscan.io](https://img.shields.io/website?url=https://kaliscan.io%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://kaliscan.io)](https://kaliscan.io) | OK | 27.04.2026 | - |
-| KaliScanMe | [![https://kaliscan.me](https://img.shields.io/website?url=https://kaliscan.me%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://kaliscan.me)](https://kaliscan.me) | OK | 27.04.2026 | - |
+| KaliScanCom | [![https://kaliscan.com](https://img.shields.io/website?url=https://kaliscan.com%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://kaliscan.com)](https://kaliscan.com) | Broken | 13.12.2026 | https://kaliscans.org |
+| KaliScanIo | [![https://kaliscan.io](https://img.shields.io/website?url=https://kaliscan.io%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://kaliscan.io)](https://kaliscan.io) | Broken | 13.12.2026 | https://kaliscans.org |
+| KaliScanMe | [![https://kaliscan.me](https://img.shields.io/website?url=https://kaliscan.me%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://kaliscan.me)](https://kaliscan.me) | Broken | 13.12.2026 | https://kaliscans.org |
 | Kanzenin | [![https://kanzenin.info](https://img.shields.io/website?url=https://kanzenin.info%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://kanzenin.info)](https://kanzenin.info) | OK | 07.11.2026 | - |
 | KappaBeast | [![https://kappabeast.com](https://img.shields.io/website?url=https://kappabeast.com%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://kappabeast.com)](https://kappabeast.com) | OK | 01.11.2026 | - |
 | Kayn Scans | [![https://kaynscans.com](https://img.shields.io/website?url=https://kaynscans.com%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://kaynscans.com)](https://kaynscans.com) | OK | 30.08.2026 | Paid chapters are hidden by default |
@@ -123,8 +122,8 @@
 | Kiryuu | [![https://v7.kiryuu.to](https://img.shields.io/website?url=https://v7.kiryuu.to%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://v7.kiryuu.to)](https://v7.kiryuu.to) | OK | 24.10.2026 | - |
 | KissMangaIN | [![https://kissmanga.in](https://img.shields.io/website?url=https://kissmanga.in%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://kissmanga.in)](https://kissmanga.in) | OK | 07.11.2026 | - |
 | KlikManga | [![https://klikmanga.com](https://img.shields.io/website?url=https://klikmanga.com%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://klikmanga.com)](https://klikmanga.com) | Broken | 07.11.2026 | https://klikmanga.org |
-| KLManga | [![https://klz9.com](https://img.shields.io/website?url=https://klz9.com%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://klz9.com)](https://klz9.com) | OK | 03.01.2026 | - |
-| Komikaze | [![https://komikaze.my.id](https://img.shields.io/website?url=https://komikaze.my.id%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://komikaze.my.id)](https://komikaze.my.id) | OK | 24.02.2026 | - |
+| KLManga | [![https://klz9.com](https://img.shields.io/website?url=https://klz9.com%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://klz9.com)](https://klz9.com) | OK | 13.12.2026 | - |
+| Komikaze | [![https://komikaze.my.id](https://img.shields.io/website?url=https://komikaze.my.id%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://komikaze.my.id)](https://komikaze.my.id) | Broken | 13.12.2026 | - |
 | KomikIndo | [![https://komikindo3.com](https://img.shields.io/website?url=https://komikindo3.com%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://komikindo3.com)](https://komikindo3.com) | Broken | 06.04.2025 | https://komikindo.click |
 | KomikManga | [![https://komikmanga.com](https://img.shields.io/website?url=https://komikmanga.com%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://komikmanga.com)](https://komikmanga.com) | Broken | 02.11.2026 | - |
 | KomikStation | [![https://komikstation.org](https://img.shields.io/website?url=https://komikstation.org%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://komikstation.org)](https://komikstation.org) | OK | 11.11.2026 | - |
@@ -137,12 +136,12 @@
 | Lector KNS | [![https://lectorknight.com](https://img.shields.io/website?url=https://lectorknight.com%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://lectorknight.com)](https://lectorknight.com) | Broken | 07.11.2026 | https://rncalation.online |
 | LectorJPG | [![https://lectorjpg.com](https://img.shields.io/website?url=https://lectorjpg.com%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://lectorjpg.com)](https://lectorjpg.com) | Broken | 28.02.2025 | https://visorjpg.lat |
 | LectorManga | [![https://lectormangaa.com](https://img.shields.io/website?url=https://lectormangaa.com%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://lectormangaa.com)](https://lectormangaa.com) | Broken | 06.08.2025 | https://lector-mangas.lat/ |
-| LectorXD | [![https://lectorxd.com](https://img.shields.io/website?url=https://lectorxd.com%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://lectorxd.com)](https://lectorxd.com) | OK | 14.06.2026 | - |
+| LectorXD | [![https://lectorxd.com](https://img.shields.io/website?url=https://lectorxd.com%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://lectorxd.com)](https://lectorxd.com) | OK | 13.12.2026 | - |
 | LeeMiau | [![https://leemiau.com](https://img.shields.io/website?url=https://leemiau.com%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://leemiau.com)](https://leemiau.com) | Broken | 07.11.2026 | https://leer.lectovela.com |
 | LeerCapitulo | [![https://www.leercapitulo.co](https://img.shields.io/website?url=https://www.leercapitulo.co%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://www.leercapitulo.co)](https://www.leercapitulo.co) | OK | 27.09.2026 | - |
 | LeerManga | [![https://leermanga.net](https://img.shields.io/website?url=https://leermanga.net%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://leermanga.net)](https://leermanga.net) | Broken | 02.11.2026 | https://mangalect.org |
 | LelscanFR | [![https://lelscanfr.com](https://img.shields.io/website?url=https://lelscanfr.com%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://lelscanfr.com)](https://lelscanfr.com) | Broken | 02.11.2026 | https://www.lelscanfr.com |
-| LerHentais | [![https://lerhentais.com](https://img.shields.io/website?url=https://lerhentais.com%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://lerhentais.com)](https://lerhentais.com) | OK | 17.07.2026 | - |
+| LerHentais | [![https://lerhentais.com](https://img.shields.io/website?url=https://lerhentais.com%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://lerhentais.com)](https://lerhentais.com) | Broken | 13.12.2026 | - |
 | LewdManhwa | [![https://lewdmanhwa.com](https://img.shields.io/website?url=https://lewdmanhwa.com%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://lewdmanhwa.com)](https://lewdmanhwa.com) | Broken | 02.11.2026 | - |
 | LHTranslation | [![https://lhtranslation.net](https://img.shields.io/website?url=https://lhtranslation.net%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://lhtranslation.net)](https://lhtranslation.net) | OK | 07.11.2026 | - |
 | Lily Manga | [![https://lilymanga.net](https://img.shields.io/website?url=https://lilymanga.net%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://lilymanga.net)](https://lilymanga.net) | OK | 07.11.2026 | - |
@@ -150,7 +149,7 @@
 | Love4u | [![https://love4u.net](https://img.shields.io/website?url=https://love4u.net%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://love4u.net)](https://love4u.net) | Broken | 21.11.2025 | - |
 | Lua Comic | [![https://luacomic.org](https://img.shields.io/website?url=https://luacomic.org%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://luacomic.org)](https://luacomic.org) | OK | 09.11.2026 | Paid chapters are hidden by default |
 | Luna Toons | [![https://lunatoons.net](https://img.shields.io/website?url=https://lunatoons.net%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://lunatoons.net)](https://lunatoons.net) | OK | 12.12.2026 | - |
-| Lunar Manga | [![https://lunaranime.ru](https://img.shields.io/website?url=https://lunaranime.ru%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://lunaranime.ru)](https://lunaranime.ru) | Broken | 12.04.2026 | Users need to solve captcha first by visiting the site on browser |
+| Lunar Manga | [![https://lunaranime.ru](https://img.shields.io/website?url=https://lunaranime.ru%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://lunaranime.ru)](https://lunaranime.ru) | Broken | 12.11.2026 | Users need to solve captcha first by visiting the site on browser |
 | Luscious | [![https://www.luscious.net](https://img.shields.io/website?url=https://www.luscious.net%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://www.luscious.net)](https://www.luscious.net) | Broken | 02.11.2026 | - |
 | Luvyaa | [![https://luvyaa.org](https://img.shields.io/website?url=https://luvyaa.org%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://luvyaa.org)](https://luvyaa.org) | Broken | 07.11.2026 | https://v5.luvyaa.co |
 | LxHentai | [![https://lxmanga.info](https://img.shields.io/website?url=https://lxmanga.info%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://lxmanga.info)](https://lxmanga.info) | Broken | 18.01.2025 | https://lxmanga.top |
@@ -170,16 +169,16 @@
 | MangaBall | [![https://mangaball.com](https://img.shields.io/website?url=https://mangaball.com%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://mangaball.com)](https://mangaball.com) | OK | 20.11.2026 | - |
 | Mangacan | [![https://mangacanblog.com](https://img.shields.io/website?url=https://mangacanblog.com%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://mangacanblog.com)](https://mangacanblog.com) | Broken | 02.11.2026 | - |
 | MangaChan | [![https://im.manga-chan.me](https://img.shields.io/website?url=https://im.manga-chan.me%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://im.manga-chan.me)](https://im.manga-chan.me) | OK | 09.11.2026 | - |
-| MangaCloud | [![https://mangacloud.org](https://img.shields.io/website?url=https://mangacloud.org%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://mangacloud.org)](https://mangacloud.org) | OK | 08.05.2026 | - |
-| MangaCrab | [![https://mangacrab.org](https://img.shields.io/website?url=https://mangacrab.org%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://mangacrab.org)](https://mangacrab.org) | OK | 06.03.2026 | - |
-| MangaCrabEros | [![https://eros.mangacrab.org](https://img.shields.io/website?url=https://eros.mangacrab.org%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://eros.mangacrab.org)](https://eros.mangacrab.org) | OK | 15.02.2026 | - |
+| MangaCloud | [![https://mangacloud.org](https://img.shields.io/website?url=https://mangacloud.org%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://mangacloud.org)](https://mangacloud.org) | Broken | 13.12.2026 | - |
+| MangaCrab | [![https://mangacrab.org](https://img.shields.io/website?url=https://mangacrab.org%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://mangacrab.org)](https://mangacrab.org) | Broken | 13.12.2026 | https://es.mangacrab.org |
+| MangaCrabEros | [![https://eros.mangacrab.org](https://img.shields.io/website?url=https://eros.mangacrab.org%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://eros.mangacrab.org)](https://eros.mangacrab.org) | Broken | 13.12.2026 | - |
 | MangaDemon | [![https://demonicscans.org](https://img.shields.io/website?url=https://demonicscans.org%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://demonicscans.org)](https://demonicscans.org) | OK | 09.11.2026 | - |
-| MangaDenizi | [![https://www.mangadenizi.net](https://img.shields.io/website?url=https://www.mangadenizi.net%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://www.mangadenizi.net)](https://www.mangadenizi.net) | OK | 11.03.2026 | - |
+| MangaDenizi | [![https://www.mangadenizi.net](https://img.shields.io/website?url=https://www.mangadenizi.net%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://www.mangadenizi.net)](https://www.mangadenizi.net) | Broken | 13.12.2026 | - |
 | MangaDex | [![https://mangadex.org](https://img.shields.io/website?url=https://mangadex.org%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://mangadex.org)](https://mangadex.org) | OK | 09.11.2026 | - |
 | MangaDotNet | [![https://mangadot.net](https://img.shields.io/website?url=https://mangadot.net%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://mangadot.net)](https://mangadot.net) | OK | 04.09.2026 | - |
 | MangaDraft | [![https://www.mangadraft.com](https://img.shields.io/website?url=https://www.mangadraft.com%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://www.mangadraft.com)](https://www.mangadraft.com) | OK | 06.11.2026 | - |
 | MangaDrama | [![https://mangadrama.com](https://img.shields.io/website?url=https://mangadrama.com%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://mangadrama.com)](https://mangadrama.com) | OK | 24.11.2026 | - |
-| MangaFire | [![https://mangafire.to](https://img.shields.io/website?url=https://mangafire.to%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://mangafire.to)](https://mangafire.to) | OK | 30.07.2026 | - |
+| MangaFire | [![https://mangafire.to](https://img.shields.io/website?url=https://mangafire.to%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://mangafire.to)](https://mangafire.to) | OK | 13.12.2026 | - |
 | MangaForFreeCom | [![https://mangaforfree.com](https://img.shields.io/website?url=https://mangaforfree.com%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://mangaforfree.com)](https://mangaforfree.com) | OK | 07.11.2026 | - |
 | MangaForFreeNet | [![https://mangaforfree.net](https://img.shields.io/website?url=https://mangaforfree.net%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://mangaforfree.net)](https://mangaforfree.net) | OK | 07.11.2026 | - |
 | MangaFoxFun | [![https://mangafox.fun](https://img.shields.io/website?url=https://mangafox.fun%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://mangafox.fun)](https://mangafox.fun) | OK | 02.10.2026 | - |
@@ -193,7 +192,7 @@
 | MangaHubIo | [![https://mangahub.io](https://img.shields.io/website?url=https://mangahub.io%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://mangahub.io)](https://mangahub.io) | OK | 02.10.2026 | - |
 | MangaHubRU | [![https://mangahub.ru](https://img.shields.io/website?url=https://mangahub.ru%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://mangahub.ru)](https://mangahub.ru) | Broken | 02.11.2026 | - |
 | MangaInUA | [![https://manga.in.ua](https://img.shields.io/website?url=https://manga.in.ua%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://manga.in.ua)](https://manga.in.ua) | Broken | 13.10.2025 | - |
-| MangaK | [![https://mangak.io](https://img.shields.io/website?url=https://mangak.io%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://mangak.io)](https://mangak.io) | OK | 05.06.2026 | - |
+| MangaK | [![https://mangak.io](https://img.shields.io/website?url=https://mangak.io%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://mangak.io)](https://mangak.io) | OK | 13.12.2026 | - |
 | MangaKakalot | [![https://www.mangakakalot.gg](https://img.shields.io/website?url=https://www.mangakakalot.gg%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://www.mangakakalot.gg)](https://www.mangakakalot.gg) | Broken | 24.02.2025 | https://www.kakamanga.com |
 | MangaKakalotFun | [![https://mangakakalot.fun](https://img.shields.io/website?url=https://mangakakalot.fun%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://mangakakalot.fun)](https://mangakakalot.fun) | OK | 02.10.2026 | - |
 | MangaKatana | [![https://mangakatana.com](https://img.shields.io/website?url=https://mangakatana.com%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://mangakatana.com)](https://mangakatana.com) | OK | 09.11.2026 | - |
@@ -226,7 +225,7 @@
 | MangaToonSP | [![https://mangatoon.mobi/es](https://img.shields.io/website?url=https://mangatoon.mobi/es%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://mangatoon.mobi/es)](https://mangatoon.mobi/es) | Broken | 02.11.2026 | - |
 | MangaToonTH | [![https://mangatoon.mobi/th](https://img.shields.io/website?url=https://mangatoon.mobi/th%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://mangatoon.mobi/th)](https://mangatoon.mobi/th) | Broken | 02.11.2026 | - |
 | MangaToonVI | [![https://mangatoon.mobi/vi](https://img.shields.io/website?url=https://mangatoon.mobi/vi%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://mangatoon.mobi/vi)](https://mangatoon.mobi/vi) | Broken | 02.11.2026 | - |
-| MangaTown | [![https://www.mangatown.com](https://img.shields.io/website?url=https://www.mangatown.com%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://www.mangatown.com)](https://www.mangatown.com) | OK | 01.03.2026 | - |
+| MangaTown | [![https://www.mangatown.com](https://img.shields.io/website?url=https://www.mangatown.com%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://www.mangatown.com)](https://www.mangatown.com) | OK | 13.12.2026 | - |
 | MangaTube | [![https://manga-tube.me](https://img.shields.io/website?url=https://manga-tube.me%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://manga-tube.me)](https://manga-tube.me) | Broken | 02.11.2026 | - |
 | MangaTV | [![https://mangatv.net](https://img.shields.io/website?url=https://mangatv.net%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://mangatv.net)](https://mangatv.net) | OK | 07.11.2026 | - |
 | MangaWorld | [![https://www.mangaworld.me](https://img.shields.io/website?url=https://www.mangaworld.me%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://www.mangaworld.me)](https://www.mangaworld.me) | OK | 12.12.2026 | - |
@@ -238,14 +237,14 @@
 | ManhuaPlus | [![https://manhuaplus.com](https://img.shields.io/website?url=https://manhuaplus.com%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://manhuaplus.com)](https://manhuaplus.com) | OK | 07.11.2026 | - |
 | ManhuaPlusOrg | [![https://manhuaplus.org](https://img.shields.io/website?url=https://manhuaplus.org%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://manhuaplus.org)](https://manhuaplus.org) | OK | 09.11.2026 | - |
 | ManhuaPlusTop | [![https://manhuaplus.top](https://img.shields.io/website?url=https://manhuaplus.top%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://manhuaplus.top)](https://manhuaplus.top) | OK | 09.11.2026 | - |
-| ManhuaSite | [![https://manhuasite.com](https://img.shields.io/website?url=https://manhuasite.com%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://manhuasite.com)](https://manhuasite.com) | OK | 05.06.2026 | - |
+| ManhuaSite | [![https://manhuasite.com](https://img.shields.io/website?url=https://manhuasite.com%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://manhuasite.com)](https://manhuasite.com) | OK | 13.12.2026 | - |
 | Manhuaus | [![https://manhuaus.com](https://img.shields.io/website?url=https://manhuaus.com%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://manhuaus.com)](https://manhuaus.com) | Unknown | 02.11.2026 | - |
 | ManhuaVN | [![https://manhuavn.top](https://img.shields.io/website?url=https://manhuavn.top%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://manhuavn.top)](https://manhuavn.top) | Broken | 02.11.2026 | https://manhuavn2.com |
 | Manhwa Toon | [![https://www.manhwatoon.me](https://img.shields.io/website?url=https://www.manhwatoon.me%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://www.manhwatoon.me)](https://www.manhwatoon.me) | Broken | 07.11.2026 | - |
 | Manhwa Toons | [![https://www.manhwatoons.com](https://img.shields.io/website?url=https://www.manhwatoons.com%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://www.manhwatoons.com)](https://www.manhwatoons.com) | Broken | 07.11.2026 | - |
-| Manhwa18 | [![https://pornwa.club](https://img.shields.io/website?url=https://pornwa.club%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://pornwa.club)](https://pornwa.club) | OK | 05.03.2026 | - |
+| Manhwa18 | [![https://pornwa.club](https://img.shields.io/website?url=https://pornwa.club%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://pornwa.club)](https://pornwa.club) | OK | 13.12.2026 | - |
 | Manhwa18Cc | [![https://manhwa18.cc](https://img.shields.io/website?url=https://manhwa18.cc%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://manhwa18.cc)](https://manhwa18.cc) | OK | 07.11.2026 | - |
-| Manhwa18Net | [![https://manhwa18.net](https://img.shields.io/website?url=https://manhwa18.net%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://manhwa18.net)](https://manhwa18.net) | OK | 05.03.2026 | - |
+| Manhwa18Net | [![https://manhwa18.net](https://img.shields.io/website?url=https://manhwa18.net%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://manhwa18.net)](https://manhwa18.net) | OK | 13.12.2026 | - |
 | Manhwa68 | [![https://manhwa68.com](https://img.shields.io/website?url=https://manhwa68.com%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://manhwa68.com)](https://manhwa68.com) | OK | 07.11.2026 | - |
 | ManhwaClub | [![https://manhwaclub.net](https://img.shields.io/website?url=https://manhwaclub.net%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://manhwaclub.net)](https://manhwaclub.net) | OK | 07.11.2026 | - |
 | Manhwadesu | [![https://manhwadesu.cloud](https://img.shields.io/website?url=https://manhwadesu.cloud%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://manhwadesu.cloud)](https://manhwadesu.cloud) | Broken | 07.11.2026 | https://manhwadesu.rest |
@@ -261,7 +260,6 @@
 | ManhwaZ | [![https://manhwaz.com](https://img.shields.io/website?url=https://manhwaz.com%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://manhwaz.com)](https://manhwaz.com) | Broken | 07.11.2026 | https://manhwaz.cc |
 | Manta | [![https://manta.net](https://img.shields.io/website?url=https://manta.net%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://manta.net)](https://manta.net) | OK | 09.11.2026 | Authorization value is required to see unlocked paid chapter. See [here](https://github.com/dazedcat19/FMD2/issues/1834#issuecomment-2590512862) |
 | Menudo-Slide | [![https://www.menudo-fansub.com](https://img.shields.io/website?url=https://www.menudo-fansub.com%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://www.menudo-fansub.com)](https://www.menudo-fansub.com) | OK | 09.11.2026 | - |
-| MGJinx | [![https://mgjinx.com](https://img.shields.io/website?url=https://mgjinx.com%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://mgjinx.com)](https://mgjinx.com) | OK | 27.04.2026 | - |
 | MGKomik | [![https://id.mgkomik.cc](https://img.shields.io/website?url=https://id.mgkomik.cc%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://id.mgkomik.cc)](https://id.mgkomik.cc) | OK | 07.11.2026 | - |
 | Mgread | [![https://mgread.io](https://img.shields.io/website?url=https://mgread.io%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://mgread.io)](https://mgread.io) | OK | 24.11.2026 | - |
 | MHScans | [![https://mhscans.com](https://img.shields.io/website?url=https://mhscans.com%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://mhscans.com)](https://mhscans.com) | OK | 04.11.2026 | - |
@@ -269,16 +267,16 @@
 | MintManga | [![https://2.mintmanga.one](https://img.shields.io/website?url=https://2.mintmanga.one%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://2.mintmanga.one)](https://2.mintmanga.one) | OK | 09.11.2026 | An account is required |
 | Mundo Manhwa | [![https://mundomanhwa.com](https://img.shields.io/website?url=https://mundomanhwa.com%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://mundomanhwa.com)](https://mundomanhwa.com) | OK | 07.11.2026 | - |
 | MyReadingManga | [![https://myreadingmanga.info](https://img.shields.io/website?url=https://myreadingmanga.info%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://myreadingmanga.info)](https://myreadingmanga.info) | OK | 09.11.2026 | - |
-| Nanase Project | [![https://lmtos.net](https://img.shields.io/website?url=https://lmtos.net%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://lmtos.net)](https://lmtos.net) | OK | 17.07.2026 | - |
+| Nanase Project | [![https://lmtos.net](https://img.shields.io/website?url=https://lmtos.net%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://lmtos.net)](https://lmtos.net) | Broken | 13.12.2026 | https://nanaseproject.com |
 | Natsu | [![https://natsu.one](https://img.shields.io/website?url=https://natsu.one%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://natsu.one)](https://natsu.one) | OK | 24.10.2026 | - |
 | NetTruyen | [![https://nettruyenviet.com](https://img.shields.io/website?url=https://nettruyenviet.com%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://nettruyenviet.com)](https://nettruyenviet.com) | Broken | 02.11.2026 | https://nettruyenviet10.com |
 | NetTruyenW | [![https://nettruyenww.com](https://img.shields.io/website?url=https://nettruyenww.com%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://nettruyenww.com)](https://nettruyenww.com) | Broken | 02.11.2026 | https://nettruyenar.com |
 | NetTruyenX | [![https://nettruyenx.com](https://img.shields.io/website?url=https://nettruyenx.com%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://nettruyenx.com)](https://nettruyenx.com) | Broken | 02.11.2026 | https://nettruyenx.net |
-| NewToki | [![https://newtoki469.com](https://img.shields.io/website?url=https://newtoki469.com%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://newtoki469.com)](https://newtoki469.com) | OK | 26.01.2026 | Users need to solve captcha first by visiting a chapter on browser |
+| NewToki | [![https://newtoki469.com](https://img.shields.io/website?url=https://newtoki469.com%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://newtoki469.com)](https://newtoki469.com) | Broken | 13.12.2026 | https://toki39.com |
 | Nexus Scanlation | [![https://nexusscanlation.com](https://img.shields.io/website?url=https://nexusscanlation.com%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://nexusscanlation.com)](https://nexusscanlation.com) | OK | 17.10.2026 | - |
 | Ngomik | [![https://ngomik.net](https://img.shields.io/website?url=https://ngomik.net%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://ngomik.net)](https://ngomik.net) | Broken | 02.11.2026 | https://02.ngomik.c |
 | NhatTruyen | [![https://nhattruyenvn.com](https://img.shields.io/website?url=https://nhattruyenvn.com%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://nhattruyenvn.com)](https://nhattruyenvn.com) | Broken | 02.11.2026 | https://nhattruyenqq.com |
-| NHentai | [![https://nhentai.net](https://img.shields.io/website?url=https://nhentai.net%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://nhentai.net)](https://nhentai.net) | OK | 30.03.2026 | - |
+| NHentai | [![https://nhentai.net](https://img.shields.io/website?url=https://nhentai.net%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://nhentai.net)](https://nhentai.net) | OK | 13.12.2026 | - |
 | NHentaiCom | [![https://nhentai.com](https://img.shields.io/website?url=https://nhentai.com%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://nhentai.com)](https://nhentai.com) | OK | 09.11.2026 | - |
 | NiAddBR | [![https://br.niadd.com](https://img.shields.io/website?url=https://br.niadd.com%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://br.niadd.com)](https://br.niadd.com) | OK | 27.09.2026 | - |
 | NiAddDE | [![https://de.niadd.com](https://img.shields.io/website?url=https://de.niadd.com%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://de.niadd.com)](https://de.niadd.com) | OK | 27.09.2026 | - |
@@ -308,16 +306,16 @@
 | Nyx Scans | [![https://nyxscans.com](https://img.shields.io/website?url=https://nyxscans.com%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://nyxscans.com)](https://nyxscans.com) | OK | 10.10.2026 | Paid chapters are hidden by default |
 | Olympus Scanlation | [![https://olympusxyz.com](https://img.shields.io/website?url=https://olympusxyz.com%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://olympusxyz.com)](https://olympusxyz.com) | OK | 20.11.2026 | - |
 | Omega Scans | [![https://omegascans.org](https://img.shields.io/website?url=https://omegascans.org%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://omegascans.org)](https://omegascans.org) | OK | 09.11.2026 | Paid chapters are hidden by default |
-| Omicaso | [![https://omicaso.org](https://img.shields.io/website?url=https://omicaso.org%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://omicaso.org)](https://omicaso.org) | OK | 17.07.2026 | - |
+| Omicaso | [![https://omicaso.org](https://img.shields.io/website?url=https://omicaso.org%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://omicaso.org)](https://omicaso.org) | Broken | 13.12.2026 | - |
 | OneMangaInfo | [![https://onemanga.info](https://img.shields.io/website?url=https://onemanga.info%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://onemanga.info)](https://onemanga.info) | OK | 02.10.2026 | - |
 | OnePiece-Tube | [![https://onepiece-tube.com](https://img.shields.io/website?url=https://onepiece-tube.com%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://onepiece-tube.com)](https://onepiece-tube.com) | Broken | 02.11.2026 | https://onepiece.tube |
-| OniSaga | [![https://onisaga.com](https://img.shields.io/website?url=https://onisaga.com%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://onisaga.com)](https://onisaga.com) | OK | 17.06.2026 | - |
+| OniSaga | [![https://onisaga.com](https://img.shields.io/website?url=https://onisaga.com%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://onisaga.com)](https://onisaga.com) | Broken | 13.12.2026 | - |
 | Orion Scans | [![https://orion-scans.com](https://img.shields.io/website?url=https://orion-scans.com%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://orion-scans.com)](https://orion-scans.com) | OK | 10.10.2026 | Paid chapters are hidden by default |
 | Philia Scans | [![https://philiascans.org](https://img.shields.io/website?url=https://philiascans.org%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://philiascans.org)](https://philiascans.org) | OK | 11.10.2026 | Paid chapters are hidden |
 | Porn Comic | [![https://gedecomix.com](https://img.shields.io/website?url=https://gedecomix.com%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://gedecomix.com)](https://gedecomix.com) | OK | 07.11.2026 | - |
 | Pururin | [![https://pururin.me](https://img.shields.io/website?url=https://pururin.me%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://pururin.me)](https://pururin.me) | OK | 02.11.2026 | - |
 | Pzykosis666HFansub | [![https://lector.pzykosis666hfansub.com](https://img.shields.io/website?url=https://lector.pzykosis666hfansub.com%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://lector.pzykosis666hfansub.com)](https://lector.pzykosis666hfansub.com) | OK | 09.11.2026 | - |
-| Qi Manhwa | [![https://qimanga.com](https://img.shields.io/website?url=https://qimanga.com%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://qimanga.com)](https://qimanga.com) | OK | 11.06.2026 | Paid chapters are hidden by default |
+| Qi Manhwa | [![https://qimanga.com](https://img.shields.io/website?url=https://qimanga.com%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://qimanga.com)](https://qimanga.com) | OK | 13.12.2026 | Paid chapters are hidden by default |
 | Ragnarok Scanlation | [![https://ragnarokscanlation.org](https://img.shields.io/website?url=https://ragnarokscanlation.org%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://ragnarokscanlation.org)](https://ragnarokscanlation.org) | OK | 07.11.2026 | - |
 | Raijin Scans | [![https://raijin-scans.fr](https://img.shields.io/website?url=https://raijin-scans.fr%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://raijin-scans.fr)](https://raijin-scans.fr) | OK | 08.08.2026 | Node.js is required |
 | Raven Scans | [![https://ravenscans.org](https://img.shields.io/website?url=https://ravenscans.org%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://ravenscans.org)](https://ravenscans.org) | OK | 07.11.2026 | - |
@@ -327,16 +325,15 @@
 | RawDEX | [![https://rawdex.net](https://img.shields.io/website?url=https://rawdex.net%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://rawdex.net)](https://rawdex.net) | OK | 25.08.2026 | - |
 | RawINU | [![https://rawinu.com](https://img.shields.io/website?url=https://rawinu.com%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://rawinu.com)](https://rawinu.com) | OK | 09.11.2026 | - |
 | Rawkuma | [![https://rawkuma.net](https://img.shields.io/website?url=https://rawkuma.net%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://rawkuma.net)](https://rawkuma.net) | OK | 24.10.2026 | - |
-| Read One Piece | [![https://ww12.readonepiece.com](https://img.shields.io/website?url=https://ww12.readonepiece.com%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://ww12.readonepiece.com)](https://ww12.readonepiece.com) | OK | 13.03.2026 | - |
-| ReadComicOnline | [![https://rcostation.xyz](https://img.shields.io/website?url=https://rcostation.xyz%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://rcostation.xyz)](https://rcostation.xyz) | OK | 26.06.2026 | - |
-| ReadComicsOnlineRU | [![https://readcomicsonline.ru](https://img.shields.io/website?url=https://readcomicsonline.ru%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://readcomicsonline.ru)](https://readcomicsonline.ru) | OK | 20.06.2026 | - |
+| Read One Piece | [![https://ww12.readonepiece.com](https://img.shields.io/website?url=https://ww12.readonepiece.com%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://ww12.readonepiece.com)](https://ww12.readonepiece.com) | Broken | 13.12.2026 | https://ww13.readonepiece.com |
+| ReadComicsOnlineRU | [![https://readcomicsonline.ru](https://img.shields.io/website?url=https://readcomicsonline.ru%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://readcomicsonline.ru)](https://readcomicsonline.ru) | OK | 13.12.2026 | - |
 | ReadManga | [![https://t.readmanga.io](https://img.shields.io/website?url=https://t.readmanga.io%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://t.readmanga.io)](https://t.readmanga.io) | OK | 09.11.2026 | An account is required |
 | Renascans | [![https://renascans.net](https://img.shields.io/website?url=https://renascans.net%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://renascans.net)](https://renascans.net) | OK | 10.10.2026 | Paid chapters are hidden by default |
 | Ritharscans | [![https://ritharscans.com](https://img.shields.io/website?url=https://ritharscans.com%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://ritharscans.com)](https://ritharscans.com) | Broken | 16.03.2025 | - |
 | RizzFables | [![https://rizzfables.com](https://img.shields.io/website?url=https://rizzfables.com%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://rizzfables.com)](https://rizzfables.com) | OK | 07.11.2026 | - |
 | Rokari Comics | [![https://rokaricomics.com](https://img.shields.io/website?url=https://rokaricomics.com%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://rokaricomics.com)](https://rokaricomics.com) | OK | 07.11.2026 | - |
 | RoliaScan | [![https://roliascan.com](https://img.shields.io/website?url=https://roliascan.com%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://roliascan.com)](https://roliascan.com) | OK | 04.10.2026 | - |
-| Roseveil | [![https://roseveil.org](https://img.shields.io/website?url=https://roseveil.org%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://roseveil.org)](https://roseveil.org) | OK | 12.03.2026 | - |
+| Roseveil | [![https://roseveil.org](https://img.shields.io/website?url=https://roseveil.org%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://roseveil.org)](https://roseveil.org) | Broken | 13.12.2026 | https://roseveil.my.id |
 | Royscans | [![https://rosyscans.com](https://img.shields.io/website?url=https://rosyscans.com%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://rosyscans.com)](https://rosyscans.com) | OK | 27.11.2026 | - |
 | RuMIX | [![https://rumix.me](https://img.shields.io/website?url=https://rumix.me%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://rumix.me)](https://rumix.me) | OK | 09.11.2026 | An account is required |
 | S2Manga | [![https://s2manga.com](https://img.shields.io/website?url=https://s2manga.com%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://s2manga.com)](https://s2manga.com) | Broken | 07.11.2026 | https://s2read.com |
@@ -350,7 +347,7 @@
 | SelfManga | [![https://1.selfmanga.live](https://img.shields.io/website?url=https://1.selfmanga.live%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://1.selfmanga.live)](https://1.selfmanga.live) | OK | 09.11.2026 | An account is required |
 | SetsuScans | [![https://manga.saytsu.com](https://img.shields.io/website?url=https://manga.saytsu.com%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://manga.saytsu.com)](https://manga.saytsu.com) | OK | 09.11.2026 | - |
 | Shakai | [![http://shakai.ru](https://img.shields.io/website?url=http://shakai.ru%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=http://shakai.ru)](http://shakai.ru) | Broken | 02.11.2026 | - |
-| Shinigami ID | [![https://c.shinigami.asia](https://img.shields.io/website?url=https://c.shinigami.asia%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://c.shinigami.asia)](https://c.shinigami.asia) | OK | 28.03.2026 | - |
+| Shinigami ID | [![https://c.shinigami.asia](https://img.shields.io/website?url=https://c.shinigami.asia%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://c.shinigami.asia)](https://c.shinigami.asia) | Broken | 13.12.2026 | https://s1.shinigami.mx |
 | ShiroDoujin | [![https://shirodoujin.com](https://img.shields.io/website?url=https://shirodoujin.com%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://shirodoujin.com)](https://shirodoujin.com) | Broken | 02.11.2026 | - |
 | Shogakukan | [![https://shogakukan.tameshiyo.me](https://img.shields.io/website?url=https://shogakukan.tameshiyo.me%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://shogakukan.tameshiyo.me)](https://shogakukan.tameshiyo.me) | Broken | 02.11.2026 | https://ciao.shogakukan.co.jp |
 | SilentQuill | [![https://silentquill.net](https://img.shields.io/website?url=https://silentquill.net%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://silentquill.net)](https://silentquill.net) | Broken | 07.11.2026 | - |
@@ -360,9 +357,9 @@
 | SleepyTranslations | [![https://sleepytranslations.com](https://img.shields.io/website?url=https://sleepytranslations.com%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://sleepytranslations.com)](https://sleepytranslations.com) | OK | 07.11.2026 | - |
 | SoftKomik | [![https://softkomik.co](https://img.shields.io/website?url=https://softkomik.co%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://softkomik.co)](https://softkomik.co) | OK | 02.08.2026 | - |
 | SoraRaw | [![https://soraraw.com](https://img.shields.io/website?url=https://soraraw.com%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://soraraw.com)](https://soraraw.com) | OK | 13.11.2026 | - |
-| Spicy Scan | [![https://spicyseries.com](https://img.shields.io/website?url=https://spicyseries.com%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://spicyseries.com)](https://spicyseries.com) | OK | 24.07.2026 | - |
+| Spicy Scan | [![https://spicyseries.com](https://img.shields.io/website?url=https://spicyseries.com%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://spicyseries.com)](https://spicyseries.com) | Broken | 13.12.2026 | - |
 | SpiderScans | [![https://spiderscans.xyz](https://img.shields.io/website?url=https://spiderscans.xyz%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://spiderscans.xyz)](https://spiderscans.xyz) | Broken | 07.11.2026 | - |
-| StoneScape | [![https://stonescape.xyz](https://img.shields.io/website?url=https://stonescape.xyz%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://stonescape.xyz)](https://stonescape.xyz) | OK | 28.03.2026 | - |
+| StoneScape | [![https://stonescape.xyz](https://img.shields.io/website?url=https://stonescape.xyz%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://stonescape.xyz)](https://stonescape.xyz) | OK | 13.12.2026 | - |
 | SubManhwa | [![https://submanhwa.com](https://img.shields.io/website?url=https://submanhwa.com%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://submanhwa.com)](https://submanhwa.com) | OK | 02.11.2026 | - |
 | SushiScan | [![https://sushiscan.net](https://img.shields.io/website?url=https://sushiscan.net%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://sushiscan.net)](https://sushiscan.net) | OK | 07.11.2026 | - |
 | Swat Manga | [![https://meshmanga.com](https://img.shields.io/website?url=https://meshmanga.com%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://meshmanga.com)](https://meshmanga.com) | OK | 09.11.2026 | - |
@@ -377,20 +374,18 @@
 | TMOHentai | [![https://tmohentai.com](https://img.shields.io/website?url=https://tmohentai.com%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://tmohentai.com)](https://tmohentai.com) | Broken | 02.11.2026 | https://tmohentai.app |
 | ToonGod | [![https://www.toongod.org](https://img.shields.io/website?url=https://www.toongod.org%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://www.toongod.org)](https://www.toongod.org) | OK | 07.11.2026 | - |
 | Toonily | [![https://toonily.com](https://img.shields.io/website?url=https://toonily.com%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://toonily.com)](https://toonily.com) | OK | 07.11.2026 | Avif image format will fail to download |
-| TooniTube | [![https://toonitube.com](https://img.shields.io/website?url=https://toonitube.com%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://toonitube.com)](https://toonitube.com) | OK | 27.04.2026 | - |
-| Toonkor | [![https://tkor136.com](https://img.shields.io/website?url=https://tkor136.com%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://tkor136.com)](https://tkor136.com) | OK | 18.07.2026 | - |
-| ToonTop | [![https://toontop.io](https://img.shields.io/website?url=https://toontop.io%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://toontop.io)](https://toontop.io) | OK | 26.07.2026 | - |
+| Toonkor | [![https://tkor136.com](https://img.shields.io/website?url=https://tkor136.com%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://tkor136.com)](https://tkor136.com) | OK | 13.12.2026 | https://016.toonkor.net, https://016.funbe.org |
+| ToonTop | [![https://toontop.io](https://img.shields.io/website?url=https://toontop.io%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://toontop.io)](https://toontop.io) | OK | 13.12.2026 | - |
 | TopComicPorno | [![https://topcomicporno.com](https://img.shields.io/website?url=https://topcomicporno.com%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://topcomicporno.com)](https://topcomicporno.com) | OK | 07.11.2026 | - |
 | Traducciones Amistosas | [![https://traduccionesamistosas.topmanhuas.org](https://img.shields.io/website?url=https://traduccionesamistosas.topmanhuas.org%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://traduccionesamistosas.topmanhuas.org)](https://traduccionesamistosas.topmanhuas.org) | Broken | 07.11.2026 | https://rncalation.online |
 | TraduccionesMoonlight | [![https://traduccionesmoonlight.com](https://img.shields.io/website?url=https://traduccionesmoonlight.com%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://traduccionesmoonlight.com)](https://traduccionesmoonlight.com) | OK | 02.11.2026 | - |
 | Tsundoku Traduções | [![https://tsundoku.com.br](https://img.shields.io/website?url=https://tsundoku.com.br%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://tsundoku.com.br)](https://tsundoku.com.br) | OK | 07.11.2026 | - |
 | TuMangaNet | [![https://tumanga.net](https://img.shields.io/website?url=https://tumanga.net%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://tumanga.net)](https://tumanga.net) | OK | 07.11.2026 | - |
-| TuMangaOnline | [![https://zonatmo.org](https://img.shields.io/website?url=https://zonatmo.org%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://zonatmo.org)](https://zonatmo.org) | OK | 02.07.2026 | - |
+| TuMangaOnline | [![https://zonatmo.org](https://img.shields.io/website?url=https://zonatmo.org%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://zonatmo.org)](https://zonatmo.org) | Broken | 13.12.2026 | - |
 | TvYManga | [![https://tvymanga.com](https://img.shields.io/website?url=https://tvymanga.com%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://tvymanga.com)](https://tvymanga.com) | Broken | 02.11.2026 | https://tvymanga3.com |
 | Uchuujin Scans | [![https://uchuujinmangas.com](https://img.shields.io/website?url=https://uchuujinmangas.com%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://uchuujinmangas.com)](https://uchuujinmangas.com) | OK | 07.11.2026 | Avif image format will fail to download |
 | UpKomik | [![https://upkomik.com](https://img.shields.io/website?url=https://upkomik.com%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://upkomik.com)](https://upkomik.com) | Broken | 07.11.2026 | https://upkomik.site |
 | UsagiOne | [![https://web.usagi.one](https://img.shields.io/website?url=https://web.usagi.one%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://web.usagi.one)](https://web.usagi.one) | OK | 09.11.2026 | An account is required |
-| Utoon | [![https://utoon.net](https://img.shields.io/website?url=https://utoon.net%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://utoon.net)](https://utoon.net) | OK | 24.06.2026 | - |
 | ValirScans | [![https://valirscans.org](https://img.shields.io/website?url=https://valirscans.org%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://valirscans.org)](https://valirscans.org) | OK | 20.08.2026 | Paid chapters are hidden by default |
 | VerComicsPorno | [![https://vercomicsporno.com](https://img.shields.io/website?url=https://vercomicsporno.com%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://vercomicsporno.com)](https://vercomicsporno.com) | Broken | 02.11.2026 | - |
 | VerMangasPorno | [![https://vermangasporno.com](https://img.shields.io/website?url=https://vermangasporno.com%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://vermangasporno.com)](https://vermangasporno.com) | Broken | 02.11.2026 | - |
@@ -402,15 +397,12 @@
 | WebtoonXYZ | [![https://www.webtoon.xyz](https://img.shields.io/website?url=https://www.webtoon.xyz%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://www.webtoon.xyz)](https://www.webtoon.xyz) | OK | 07.11.2026 | - |
 | webアクション (Comic Action) | [![https://comic-action.com](https://img.shields.io/website?url=https://comic-action.com%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://comic-action.com)](https://comic-action.com) | OK | 21.11.2026 | - |
 | Weeb Central | [![https://weebcentral.com](https://img.shields.io/website?url=https://weebcentral.com%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://weebcentral.com)](https://weebcentral.com) | OK | 03.08.2026 | - |
-| WeebDex | [![https://weebdex.org](https://img.shields.io/website?url=https://weebdex.org%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://weebdex.org)](https://weebdex.org) | OK | 25.03.2026 | - |
-| WeLoMa | [![https://weloma.art](https://img.shields.io/website?url=https://weloma.art%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://weloma.art)](https://weloma.art) | OK | 03.01.2026 | - |
+| WeLoMa | [![https://weloma.art](https://img.shields.io/website?url=https://weloma.art%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://weloma.art)](https://weloma.art) | OK | 13.12.2026 | - |
 | WestManga | [![https://v1.westmanga.my](https://img.shields.io/website?url=https://v1.westmanga.my%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://v1.westmanga.my)](https://v1.westmanga.my) | OK | 25.10.2026 | - |
 | WitchToons | [![https://witchtoons.net](https://img.shields.io/website?url=https://witchtoons.net%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://witchtoons.net)](https://witchtoons.net) | OK | 20.08.2026 | Paid chapters are hidden by default |
 | Wnacg | [![https://www.wnacg.org](https://img.shields.io/website?url=https://www.wnacg.org%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://www.wnacg.org)](https://www.wnacg.org) | Broken | 02.11.2026 | https://www.wn10.cfd |
-| WolfManga | [![https://www.wolfmanga.com](https://img.shields.io/website?url=https://www.wolfmanga.com%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://www.wolfmanga.com)](https://www.wolfmanga.com) | OK | 16.06.2026 | - |
 | Wurmz | [![https://wurmz.net](https://img.shields.io/website?url=https://wurmz.net%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://wurmz.net)](https://wurmz.net) | OK | 02.08.2026 | - |
 | WuxiaWorld | [![https://wuxiaworld.site](https://img.shields.io/website?url=https://wuxiaworld.site%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://wuxiaworld.site)](https://wuxiaworld.site) | OK | 07.11.2026 | - |
-| XBatCat | [![https://xbat.app](https://img.shields.io/website?url=https://xbat.app%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://xbat.app)](https://xbat.app) | OK | 21.01.2026 | - |
 | XComic | [![https://xcomic.me](https://img.shields.io/website?url=https://xcomic.me%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://xcomic.me)](https://xcomic.me) | OK | 23.08.2026 | - |
 | XlecX | [![https://xlecx.one](https://img.shields.io/website?url=https://xlecx.one%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://xlecx.one)](https://xlecx.one) | OK | 09.11.2026 | - |
 | Xmanhwa | [![https://www.xmanhwa.me](https://img.shields.io/website?url=https://www.xmanhwa.me%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://www.xmanhwa.me)](https://www.xmanhwa.me) | Broken | 02.11.2026 | https://www.manhwaden.com |
@@ -477,6 +469,7 @@
 | ~Baek 100 Scans~ | ~https://baektoons.com~ | Removed | 07.11.2026 | - |
 | ~BakaguyaScan~ | ~https://bakaguya-scan.tk~ | Removed | 03.08.2025 | - |
 | ~BDSFansub~ | ~https://bdsfansub.com~ | Removed | 03.08.2025 | - |
+| ~BeeHentai~ | ~https://beehentai.com~ | Removed | 13.12.2026 | Redirected to ToonTop |
 | ~BestManga~ | ~https://bestmanga.club~ | Removed | 03.08.2025 | - |
 | ~BiliBiliComics~ | ~https://www.bilibilicomics.com~ | Removed | 03.11.2026 | - |
 | ~BiliBiliManhua~ | ~https://manga.bilibili.com~ | Removed | 03.11.2026 | - |
@@ -741,6 +734,7 @@
 | ~MerakiScans~ | ~https://merakiscans.com~ | Removed | 03.04.2025 | - |
 | ~MethodScans~ | ~https://methodscans.com~ | Removed | 03.11.2026 | - |
 | ~Mexat~ | ~http://manga.mexat.com~ | Removed | 03.11.2026 | - |
+| ~MGJinx~ | ~https://mgjinx.com~ | Removed | 13.12.2026 | - |
 | ~MiracleScans~ | ~https://miraclescans.com~ | Removed | 03.08.2025 | - |
 | ~MixedManga~ | ~https://mixedmanga.com~ | Removed | 03.08.2025 | - |
 | ~MMScans~ | ~https://mm-scans.org~ | Removed | 02.04.2025 | - |
@@ -794,6 +788,7 @@
 | ~RavensScans~ | ~http://ravens-scans.com~ | Removed | 06.08.2025 | - |
 | ~RawMangaUpdate~ | ~https://www.rawmangaupdate.com~ | Removed | 03.11.2026 | - |
 | ~ReadComicBooksOnline~ | ~https://readcomicbooksonline.org~ | Removed | 03.11.2026 | - |
+| ~ReadComicOnline~ | ~https://rcostation.xyz~ | Removed | 13.12.2026 | - |
 | ~ReadHentaiManga~ | ~http://readhentaimanga.com~ | Removed | 03.11.2026 | - |
 | ~ReadHentai~ | ~https://readhent.ai~ | Removed | 03.11.2026 | - |
 | ~ReadKomik~ | ~https://www.readkomik.com~ | Removed | 03.11.2026 | - |
@@ -862,6 +857,7 @@
 | ~TiempodeWebeo~ | ~https://tiempodewebeo.com~ | Removed | 03.08.2025 | - |
 | ~TimelessLeaf~ | ~https://timelessleaf.com~ | Removed | 03.11.2026 | - |
 | ~ToonilyNet~ | ~https://toonily.net~ | Removed | 03.08.2025 | - |
+| ~TooniTube~ | ~https://toonitube.com~ | Removed | 13.12.2026 | Redirected to ToonTop |
 | ~TopTruyen~ | ~https://www.toptruyenqq.pro~ | Removed | 03.11.2026 | - |
 | ~TrashScanlations~ | ~https://trashscanlations.com~ | Removed | 03.08.2025 | - |
 | ~TresDaos~ | ~https://threedaos.zdrz.xyz~ | Removed | 07.11.2026 | - |
@@ -877,22 +873,26 @@
 | ~UkiyoToon~ | ~https://ukiyotoon.com~ | Removed | 03.11.2026 | - |
 | ~Umi World~ | ~https://umiworld.net~ | Removed | 11.06.2026 | Redirected to Qi Manhwa |
 | ~UnionMangas~ | ~https://unionmangasbr.org~ | Removed | 03.11.2026 | - |
+| ~Utoon~ | ~https://utoon.net~ | Removed | 13.12.2026 | - |
 | ~VnSharing~ | ~http://truyen.vnsharing.site~ | Removed | 03.11.2026 | - |
 | ~Vortex Scans Free~ | ~https://vortexscansfree.com~ | Removed | 07.11.2026 | - |
 | ~WakaScan~ | ~https://wakascan.com~ | Removed | 03.08.2025 | - |
 | ~WantedFansub~ | ~https://wantedfansub.com~ | Removed | 03.11.2026 | - |
 | ~WebNovelLive~ | ~https://webnovel.live~ | Removed | 03.08.2025 | - |
 | ~WebToons~ | ~https://www.webtoons.com~ | Removed | 07.11.2026 | - |
+| ~WeebDex~ | ~https://weebdex.org~ | Removed | 13.12.2026 | - |
 | ~WeiboManhua~ | ~http://manhua.weibo.com~ | Removed | 03.11.2026 | - |
 | ~WhimSubs~ | ~https://whimsubs.xyz~ | Removed | 03.11.2026 | - |
 | ~WhiteCloudPavilion~ | ~https://www.whitecloudpavilion.com~ | Removed | 03.11.2026 | - |
 | ~Wicked Scans~ | ~https://wickedscans.org~ | Removed | 07.11.2026 | - |
 | ~WieManga~ | ~https://www.wiemanga.com~ | Removed | 03.11.2026 | - |
+| ~WolfManga~ | ~https://www.wolfmanga.com~ | Removed | 13.12.2026 | - |
 | ~WordHero~ | ~https://wordhero.my.id~ | Removed | 20.07.2025 | - |
 | ~WorldRomanceTranslation~ | ~https://wrt.my.id~ | Removed | 20.07.2025 | - |
 | ~WorldThree~ | ~http://www.slide.world-three.org~ | Removed | 06.08.2025 | - |
 | ~WoweScans~ | ~http://wowescans.co~ | Removed | 03.11.2026 | - |
 | ~XAnimeSeduccion~ | ~http://xanime-seduccion.com~ | Removed | 06.08.2025 | - |
+| ~XBatCat~ | ~https://xbat.app~ | Removed | 13.12.2026 | - |
 | ~xCaliBRScans~ | ~https://xcalibrscans.com~ | Removed | 03.11.2026 | - |
 | ~XuNScans~ | ~https://xunscans.xyz~ | Removed | 03.08.2025 | - |
 | ~YaoiIsLife~ | ~http://yaoislife.shounen-ai.net~ | Removed | 06.08.2025 | - |
