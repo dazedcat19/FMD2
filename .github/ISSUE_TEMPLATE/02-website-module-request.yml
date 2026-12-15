@@ -8,7 +8,7 @@ body:
       label: Prerequisites
       description: To rule out invalid issues, confirm and check each one of the checkboxes.
       options:
-        - label: I have checked that the module does not already exist by searching the [supported websites](https://github.com/Slasar41/FMD2-modules/blob/master/docs/SUPPORTED_WEBSITES.md) and verified that it does not appear there.
+        - label: I have checked that the module does not already exist by searching the [supported websites](https://github.com/dazedcat19/FMD2/blob/master/docs/SUPPORTED_WEBSITES.md) and verified that it does not appear there.
           required: true
         - label: I have searched [existing issues](https://github.com/dazedcat19/FMD2/issues) both open & closed, and confirm that this is a new unreported issue.
           required: true
