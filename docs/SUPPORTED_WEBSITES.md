@@ -34,7 +34,6 @@
 | CGBum | [![https://cgbum.com](https://img.shields.io/website?url=https://cgbum.com%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://cgbum.com)](https://cgbum.com) | OK | 15.11.2026 | - |
 | Colorcito Scan (Afiliados) | [![https://colorcitotoons.site](https://img.shields.io/website?url=https://colorcitotoons.site%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://colorcitotoons.site)](https://colorcitotoons.site) | OK | 14.08.2026 | - |
 | Colorcito Scan | [![https://coloresito.site](https://img.shields.io/website?url=https://coloresito.site%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://coloresito.site)](https://coloresito.site) | OK | 14.08.2026 | - |
-| ColoredManga | [![https://coloredmanga.com](https://img.shields.io/website?url=https://coloredmanga.com%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://coloredmanga.com)](https://coloredmanga.com) | Broken | 31.07.2025 | - |
 | Com-X | [![https://com-x.life](https://img.shields.io/website?url=https://com-x.life%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://com-x.life)](https://com-x.life) | OK | 13.12.2026 | - |
 | Comic Seasons | [![https://comic-seasons.com](https://img.shields.io/website?url=https://comic-seasons.com%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://comic-seasons.com)](https://comic-seasons.com) | OK | 21.11.2026 | - |
 | Comicaso | [![https://comicaso.site](https://img.shields.io/website?url=https://comicaso.site%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://comicaso.site)](https://comicaso.site) | OK | 20.11.2026 | - |
@@ -484,6 +483,7 @@
 | ~CentralDeMangas~ | ~http://centraldemangas.online~ | Removed | 03.11.2026 | - |
 | ~ChibiManga~ | ~https://www.cmreader.info~ | Removed | 03.08.2025 | - |
 | ~Cocorip~ | ~https://cocorip.net~ | Removed | 07.11.2026 | - |
+| ~ColoredManga~ | ~https://coloredmanga.com~ | Removed | 17.12.2026 | - |
 | ~ComicDom~ | ~https://comicdom.org~ | Removed | 03.08.2025 | - |
 | ~ComicExtra~ | ~https://www.comicextra.me~ | Removed | 03.11.2026 | - |
 | ~ComicFx~ | ~https://comicfx.net~ | Removed | 01.04.2025 | - |
