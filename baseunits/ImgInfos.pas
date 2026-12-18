@@ -660,12 +660,103 @@ begin
   end;
 end;
 
+function JXLCheckImageStream(const Stream: TStream): Boolean;
+const
+  Sig: array[0..11] of Byte = (0, 0, 0, $0C, $4A, $58, $4C, $20, $0D, $0A, $87, $0A);
+var
+  Hdr: array[0..11] of Byte = (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+begin
+  Result := False;
+  if Stream.Read(Hdr, 2) <> 2 then Exit;
+  if (Hdr[0] = $FF) and (Hdr[1] = $0A) then Exit(True);
+  if Stream.Read(Hdr[2], 10) <> 10 then Exit;
+  Result := CompareByte(Hdr, Sig, 12) = 0;
+end;
+
+procedure JXLGetImageSize(const Stream: TStream; out Width, Height: Integer);
+const
+  RatioNum: array[1..7] of Integer = (1, 12, 4, 3, 16, 5, 2);
+  RatioDen: array[1..7] of Integer = (1, 10, 3, 2, 9, 4, 1);
+  SizeBits: array[0..3] of Integer = (9, 13, 18, 30);
+var
+  Hdr: array[0..11] of Byte;
+  Buf: array[0..15] of Byte;
+  BoxSize, W, H: Int64;
+  BitPos, Ratio, N: Integer;
+  Small, Found: Boolean;
+
+  function Bits(const N: Integer): Int64;
+  var
+    i: Integer;
+  begin
+    Result := 0;
+    for i := 0 to N - 1 do
+    begin
+      if ((Buf[BitPos shr 3] shr (BitPos and 7)) and 1) <> 0 then
+        Result := Result or (Int64(1) shl i);
+      Inc(BitPos);
+    end;
+  end;
+
+  function Dim: Int64;
+  begin
+    if Small then
+      Result := (Bits(5) + 1) * 8
+    else
+      Result := Bits(SizeBits[Bits(2)]) + 1;
+  end;
+
+begin
+  Width := 0;
+  Height := 0;
+  FillChar(Buf, SizeOf(Buf), 0);
+  Stream.Position := 0;
+  if Stream.Read(Hdr, 2) <> 2 then Exit;
+  if not ((Hdr[0] = $FF) and (Hdr[1] = $0A)) then
+  begin
+    Stream.Position := 12;
+    Found := False;
+    while (not Found) and (Stream.Read(Hdr, 8) = 8) do
+    begin
+      BoxSize := (Int64(Hdr[0]) shl 24) or (Int64(Hdr[1]) shl 16) or
+        (Int64(Hdr[2]) shl 8) or Int64(Hdr[3]);
+      if BoxSize < 8 then Exit;
+      if (Hdr[4] = Ord('j')) and (Hdr[5] = Ord('x')) and (Hdr[6] = Ord('l')) and
+        ((Hdr[7] = Ord('c')) or (Hdr[7] = Ord('p'))) then
+      begin
+        if Hdr[7] = Ord('p') then Stream.Seek(4, soFromCurrent); // part index
+        Found := True;
+      end
+      else
+        Stream.Seek(BoxSize - 8, soFromCurrent);
+    end;
+    if not Found then Exit;
+    if (Stream.Read(Hdr, 2) <> 2) or (Hdr[0] <> $FF) or (Hdr[1] <> $0A) then Exit;
+  end;
+  N := Stream.Read(Buf, SizeOf(Buf));
+  if N < 2 then Exit;
+  BitPos := 0;
+  Small := Bits(1) = 1;
+  H := Dim;
+  Ratio := Bits(3);
+  if Ratio = 0 then
+    W := Dim
+  else
+    W := H * RatioNum[Ratio] div RatioDen[Ratio];
+  if (W <= MaxInt) and (H <= MaxInt) then
+  begin
+    Width := W;
+    Height := H;
+  end;
+end;
+
 initialization
   ImageHandlerMgr := TimageHandlerMgr.Create;
   ImageHandlerMgr.Add(TFPReaderJPEG, TFPWriterJPEG, @JPEGCheckImageStream, @JPEGGetImageSize, 'jpg');
   ImageHandlerMgr.Add(TFPReaderPNG, TFPWriterPNG, @PNGCheckImageStream, @PNGGetImageSize, 'png');
   ImageHandlerMgr.Add(nil, nil, @WEBPCheckImageStream, @WEBPGetImageSize, 'webp');
   ImageHandlerMgr.Add(nil, nil, @AVIFCheckImageStream, @AVIFGetImageSize, 'avif');
+  ImageHandlerMgr.Add(nil, nil, @JXLCheckImageStream, @JXLGetImageSize, 'jxl');
   ImageHandlerMgr.Add(TFPReaderGif, TFPWriterPNG, @GIFCheckImageStream, @GIFGetImageSize, 'gif', 'png');
   ImageHandlerMgr.Add(TFPReaderBMP, TFPWriterBMP, @BMPCheckImageStream, @BMPGetImageSize, 'bmp');
   ImageHandlerMgr.Add(TFPReaderTiff, TFPWriterTiff, @TIFFCheckImageStream, @TIFFGetImageSize, 'tif');
