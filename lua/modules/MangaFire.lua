@@ -3,8 +3,11 @@
 ----------------------------------------------------------------------------------------------------
 
 local RootURL = 'https://mangafire.to'
-local API_URL = RootURL .. '/api'
-local DirectoryPagination = '/titles?limit=100&order[created_at]=desc&page='
+local API_PATH = '/api/v2'
+local DirectoryPagination = '/titles?limit=50&order[chapter_updated_at]=desc&page='
+local VRFKeyHex = 'ab5fafa92a2fd78868564e96b5e8998c7e5c712456f877343b7ab2c4ea99e802'
+local APIKeyHex = 'fd1e30c3f0f86c0abffaa9cbf6b438aba00cfaf91b35c9ea74121091f9f96211'
+local crypto = require 'fmd.crypto'
 
 local Langs = {
 	{   nil, 'All' },
@@ -21,103 +24,63 @@ local Langs = {
 -- Helper Functions
 ----------------------------------------------------------------------------------------------------
 
-local stages = {
-	{
-		table_b64 = 'yINlmUNho8VYJT+ibTIP+9ESiULpVEtMOoD6U6lRE0R/xwXo/Xp9NrUgC4cw/'
-		         .. 'Lmo33vUyjUE40kUoEWIr/fxfNNcq2s79ShQ5NhNrFnJ4hXPwOu/SuXzIbuTQKG'
-		         .. 'Fvfm08E9jvCfqAtoDqvQq3dVWPQFmJjgvkISBeXY3BgANR+yVnjGbcxZ47d6k'
-		         .. 'LNfZPIayTq3/YGySb1KuVZodWp/WGNAO5pfMcpaK53Hhs0allBszaMaxuouOwd'
-		         .. 'xbwgxIw6YunSsXjI05Yi0j9j4eHKfSXR8Ifo/Od+8iamRfCXTyvm7NGRGYdcQ'
-		         .. '0ywcK/u6RXhrbcCm4t2eCtrDgQVecJGkQ+A==',
-		key_b64   = '0Ec58JOY3uBzJK9m3zqIOpdlF7UFiax9DmA=',
-		iv        = 0x5A
-	},
-	{
-		table_b64 = 'IUFltCxD3Oc2cwCgkJffthaOg9cgPUb0LgW6H/VtfcF0kc5F25t+aWj6JH9V'
-		         .. 'OhOaY0rAFdUxlDnl5BLNvwEJvQtP5qcw7vdb/K+chnbwnspSHT8mz5lqwz41T'
-		         .. 'ezG0hkO06FTjJZhsyNuFLDpD2ZZxQj/QIRcF90zpmQ7Byu483WsQqUE0C342H'
-		         .. 'L+JXngRB6fRzxRyVTaKu83h7UYTJ0QMt6ixFh6S3F8gqkKwrGTL3jHNBsD45U'
-		         .. 'nifK8+RGtishQV2K3rujLKEkiZxpr2dYcudFW4oFsDKhad3CLBvuyTqsCo4B7m'
-		         .. 'L5IKQ1vXo/MOOvq1I1d8ar9X6Ttu5KF4fZgiA==',
-		key_b64   = 'AAdjb1iPY8CiDmq9H34tKTBF8a3oDQ==',
-		iv        = 0x35
-	},
-	{
-		table_b64 = 'NQHlu1/wVO5EmkwQymF810qqY2xG1k2obcas4Z9mCsPEIFl9pRIjFxbJ7ybM'
-		         .. 'HbBckT5Ton85E0FOeHezbh/mjlEYpmpnlXOS8dgrqeq2KfxImTh1YK9y0PeMN'
-		         .. 'hzA1OQzSY9brYOJq/l2QnE/hwOeZIhPixVSKIUlDb5vLcH6RWKxkIEMuP0bDw'
-		         .. 'IqQ71AJJaEaMJL7A6YtyIwoRT+L5v4aZzodN/0+3nOGsfblFjgxSfPzVDjNFe'
-		         .. 'Nl5P26+kEC/8AHgdrpAbt3hHz3HrRN1Y6e+JHgF7ncFWnoF0y3THL1S71WgWG'
-		         .. 'Ca6KtSzTCCG58n68nTyj2T3Sshk7utqCtMi/ZQ==',
-		key_b64   = 'DELOJgPsVaCcblDtTGMdHzM=',
-		iv        = 0xBA
-	}
-}
-
-local function EncryptStage(data, tbl, key, iv)
-	local out = {}
-	local previous = iv
-	local keylen = #key
-	for i = 1, #data do
-		previous = tbl:byte((data:byte(i) ~ key:byte(((i - 1) % keylen) + 1) ~ previous) + 1)
-		out[i] = string.char(previous)
-	end
-	return table.concat(out)
+local function ToBase36(n)
+	local chars = '0123456789abcdefghijklmnopqrstuvwxyz'
+	local s = ''
+	repeat
+		local d = n % 36
+		s = chars:sub(d + 1, d + 1) .. s
+		n = math.floor(n / 36)
+	until n == 0
+	return s
 end
 
-local b = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'
-
-local function EncodeBase64(data)
-	return ((data:gsub('.', function(x)
-		local r, bits = '', x:byte()
-		for i = 8, 1, -1 do
-			r = r .. (bits % 2 ^ i - bits % 2 ^ (i - 1) > 0 and '1' or '0')
-		end
-		return r
-	end) .. '0000'):gsub('%d%d%d?%d?%d?%d?', function(x)
-		if (#x < 6) then return '' end
-		local c = 0
-		for i = 1, 6 do
-			c = c + (x:sub(i, i) == '1' and 2 ^ (6 - i) or 0)
-		end
-		return b:sub(c + 1, c + 1)
-	end) .. ({ '', '==', '=' })[#data % 3 + 1])
+local function GenerateVRF(path)
+	local segment = ToBase36(math.floor(os.time() / 600))
+	local key = crypto.HexToStr(VRFKeyHex)
+	local mac = crypto.HMAC_SHA256(segment .. '\n' .. path, key)
+	return 'bss.' .. segment .. '.' .. crypto.EncodeBase64URL(mac:sub(1, 12))
 end
 
-local function GenerateVRF(input)
-	local crypto = require 'fmd.crypto'
-	local bytes = input
+local function RequestAPI(path)
+	local fullpath = API_PATH .. path
+	local vrf = GenerateVRF(fullpath)
+	local u = RootURL .. fullpath .. (fullpath:find('?', 1, true) and '&' or '?') .. 'vrf=' .. vrf
 
-	for _, st in ipairs(stages) do
-		local tbl = crypto.DecodeBase64(st.table_b64)
-		local key = crypto.DecodeBase64(st.key_b64)
-		bytes = EncryptStage(bytes, tbl, key, st.iv)
+	if not HTTP.GET(u) then return nil end
+
+	local data = HTTP.Document.ToString()
+	if data == '' or data:sub(1, 1) == '{' then return nil end
+
+	local iv = data:sub(1, 12)
+	local plain = crypto.AESDecryptGCM(data:sub(13), crypto.HexToStr(APIKeyHex), iv)
+	if plain == '' then return nil end
+
+	return require 'fmd.gzip'.Inflate(plain)
+end
+
+local function APIQuery(path)
+	local rev = tonumber(require 'fmd.env'.Revision)
+	if rev < 7052 then
+		print('Require FMD2 revision 7052 and later')
+		print('Revision ' .. rev .. ' detected')
+		return nil
 	end
-
-	return EncodeBase64(bytes):gsub('%+', '-'):gsub('/', '_'):gsub('=+$', '')
+	local json = RequestAPI(path)
+	if not json then return nil end
+	return CreateTXQuery(crypto.HTMLEncode(json))
 end
 
 local function BuildChapterQuery(hid, listtype, optlangid, page)
 	local params = {}
 
-	if optlangid and listtype == 'chapters' then
-		table.insert(params, 'language=' .. optlangid)
-	end
+	table.insert(params, 'language=' .. (optlangid or 'all'))
+	table.insert(params, 'order=desc')
+	table.insert(params, 'page=' .. page)
+	table.insert(params, 'limit=200')
+	table.insert(params, 'with_total=1')
 
-	if listtype == 'chapters' then
-		table.insert(params, 'limit=200')
-		table.insert(params, 'order=desc')
-		table.insert(params, 'page=' .. page)
-		table.insert(params, 'sort=number')
-	end
-
-	local path = '/titles/' .. hid .. '/' .. listtype
-
-	if #params > 0 then
-		path = path .. '?' .. table.concat(params, '&')
-	end
-
-	return path
+	return '/titles/' .. hid .. '/' .. listtype .. '?' .. table.concat(params, '&')
 end
 
 -- Return language names in defined order
@@ -140,26 +103,22 @@ end
 
 -- Get the page count of the manga list of the current website.
 function GetDirectoryPageNumber()
-	local path = DirectoryPagination .. 1
-	local vrf = GenerateVRF(path)
-	local u = API_URL .. path .. '&vrf=' .. vrf
+	local x = APIQuery(DirectoryPagination .. 1 .. '&with_total=1')
 
-	if not HTTP.GET(u) then return net_problem end
+	if not x then return net_problem end
 
-	PAGENUMBER = tonumber(CreateTXQuery(HTTP.Document).XPathString('json(*).meta.lastPage')) or 1
+	PAGENUMBER = tonumber(x.XPathString('json(*).meta.last_page')) or 1
 
 	return no_error
 end
 
 -- Get links and names from the manga list of the current website.
 function GetNameAndLink()
-	local path = DirectoryPagination .. (URL + 1)
-	local vrf = GenerateVRF(path)
-	local u = API_URL .. path .. '&vrf=' .. vrf
+	local x = APIQuery(DirectoryPagination .. (URL + 1))
 
-	if not HTTP.GET(u) then return net_problem end
+	if not x then return net_problem end
 
-	for v in CreateTXQuery(HTTP.Document).XPath('json(*).items()').Get() do
+	for v in x.XPath('json(*).data()').Get() do
 		LINKS.Add(v.GetProperty('url').ToString())
 		NAMES.Add(v.GetProperty('title').ToString())
 	end
@@ -170,24 +129,22 @@ end
 -- Get info and chapter list for the current manga.
 function GetInfo()
 	local hid = URL:match('%.(%w+)$') or URL:match('/(%w+)%-')
-	local vrf = GenerateVRF('/titles/' .. hid)
-	local u = API_URL .. '/titles/' .. hid .. '?vrf=' .. vrf
+	local x = APIQuery('/titles/' .. hid)
 
-	if not HTTP.GET(u) then	return net_problem end
+	if not x then return net_problem end
 
-	local x = CreateTXQuery(require 'fmd.crypto'.HTMLEncode(HTTP.Document.ToString()))
 	local info = x.XPath('json(*).data')
 	MANGAINFO.Title     = x.XPathString('title', info)
-	MANGAINFO.AltTitles = x.XPathString('string-join(altTitles?*, ", ")', info)
+	MANGAINFO.AltTitles = x.XPathStringAll('alt_titles?*', ', ', info)
 	MANGAINFO.CoverLink = x.XPathString('poster?large', info)
-	MANGAINFO.Authors   = x.XPathString('string-join(authors?*?title, ", ")', info)
-	MANGAINFO.Artists   = x.XPathString('string-join(artists?*?title, ", ")', info)
-	MANGAINFO.Genres    = x.XPathString('string-join((genres?*?title, themes?*?title, demographics?*?title), ", ")', info)
+	MANGAINFO.Authors   = x.XPathStringAll('authors?*?name', ', ', info)
+	MANGAINFO.Artists   = x.XPathStringAll('artists?*?name', ', ', info)
+	MANGAINFO.Genres    = x.XPathStringAll('(genres?*?name, themes?*?name, demographics?*?name, upper-case(substring(type, 1, 1)) || lower-case(substring(type, 2)))', ', ', info)
 	MANGAINFO.Status    = MangaInfoStatusIfPos(x.XPathString('status', info), 'releasing', 'finished', 'on_hiatus', 'discontinued')
 
-	local synopsis = x.XPathString('synopsisHtml', info)
+	local synopsis = x.XPathString('synopsis_html', info)
 	if synopsis ~= '' then
-		MANGAINFO.Summary = CreateTXQuery(synopsis).XPathString('string-join(//text(), "\r\n")')
+		MANGAINFO.Summary = CreateTXQuery(synopsis).XPathStringAll('//text()', '\r\n')
 	end
 	local slug = x.XPathString('slug', info)
 
@@ -207,12 +164,11 @@ function GetInfo()
 	local page = 1
 	local pages = nil
 	while true do
-		local path = BuildChapterQuery(hid, MODULE.Storage['listtype'], optlangid, page)
-		local vrf = GenerateVRF(path)
-		if not HTTP.GET(API_URL .. path .. (path:find('?', 1, true) and '&vrf=' or '?vrf=') .. vrf) then return net_problem end
+		local x = APIQuery(BuildChapterQuery(hid, MODULE.Storage['listtype'], optlangid, page))
 
-		local x = CreateTXQuery(HTTP.Document)
-		for v in x.XPath('json(*).items()').Get() do
+		if not x then return net_problem end
+
+		for v in x.XPath('parse-json(.).data?*').Get() do
 			local cid    = v.GetProperty('id').ToString()
 			local number = v.GetProperty('number').ToString()
 			local name   = v.GetProperty('name').ToString()
@@ -236,7 +192,7 @@ function GetInfo()
 		end
 
 		if not pages then
-			pages = tonumber(x.XPathString('json(*).meta.lastPage')) or 1
+			pages = tonumber(x.XPathString('json(*).meta.last_page')) or 1
 		end
 		if page >= pages then break end
 		page = page + 1
@@ -329,14 +285,12 @@ end
 
 -- Get the page count and/or page links for the current chapter.
 function GetPageNumber()
-	local cid = URL:match('/(%d+)$')
-	local path = '/' .. MODULE.Storage['listtype'] .. '/' .. cid
-	local vrf = GenerateVRF(path)
-	local u = API_URL .. path .. '?vrf=' .. vrf
+	local cid = URL:match('/(%w+)$')
+	local x = APIQuery('/' .. MODULE.Storage['listtype'] .. '/' .. cid)
 
-	if not HTTP.GET(u) then return false end
+	if not x then return false end
 
-	CreateTXQuery(HTTP.Document).XPathStringAll('json(*).data.pages().url', TASK.PageLinks)
+	x.XPathStringAll('json(*).data.pages.items().url', TASK.PageLinks)
 
 	return true
 end
