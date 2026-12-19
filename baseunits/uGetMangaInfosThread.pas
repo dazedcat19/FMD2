@@ -16,9 +16,8 @@ unit uGetMangaInfosThread;
 interface
 
 uses
-  SysUtils, Graphics, Dialogs, Classes, Windows, uBaseUnit, uData, FMDOptions, BaseThread,
-  ImgInfos, webp, MultiLog, MemBitmap, VirtualTrees, BGRAAnimatedGif,
-  BGRABitmap, BGRABitmapTypes, ImageMagickManager;
+  SysUtils, Classes, Graphics, Dialogs, uBaseUnit, uData, FMDOptions, BaseThread,
+  ImgInfos, webp, MultiLog, MemBitmap, VirtualTrees, ImageMagickManager;
 
 type
 
@@ -170,23 +169,41 @@ procedure TGetMangaInfosThread.LoadCover;
 var
   bmp: TMemBitmap;
   ext: String;
-  animGif: TBGRAAnimatedGif;
-  tempFile: String;
-  imgMagick: TImageMagickManager;
-  Output: TMemoryStream;
   identifyResult: String;
   fmtPos, commaPos: Integer;
+
+  // Converts the downloaded cover into a single frame PNG still image
+  // with ImageMagick.
+  function ConvertToStillPNG(const AInputExt: String): Boolean;
+  var
+    Output: TMemoryStream;
+  begin
+    Result := False;
+    if not TImageMagickManager.Instance.PathFound then Exit;
+    FInfo.HTTP.Document.Position := 0;
+    Output := TImageMagickManager.Instance.ConvertStream(
+      FInfo.HTTP.Document, 'png', False, AInputExt);
+    if Assigned(Output) and (Output.Size > 0) then
+      try
+        Output.Position := 0;
+        FCover.LoadFromStream(Output);
+        Result := True;
+      finally
+        Output.Free;
+      end;
+  end;
+
 begin
   FIsHasMangaCover := False;
   with FInfo.HTTP do
   begin
     ext := GetImageStreamExt(Document);
-    
+
+    // if the format could not be detected, let ImageMagick identify it
     if (ext = '') and TImageMagickManager.Instance.PathFound then
     begin
       Document.Position := 0;
-      imgMagick := TImageMagickManager.Instance;
-      identifyResult := imgMagick.Identify(Document);
+      identifyResult := TImageMagickManager.Instance.Identify(Document);
       if identifyResult <> '' then
       begin
         fmtPos := Pos('Format: ', identifyResult);
@@ -200,56 +217,38 @@ begin
         end;
       end;
     end;
-    
-    if (ext = 'gif') or (ext = 'png') then
+
+    if ext = 'webp' then
     begin
+      // show the (first frame of the) webp as still image via WebPToMemBitmap,
+      // which works with the bundled libwebp.dll as well as the
+      // ImageMagick based webp unit of the patch
       Document.Position := 0;
-      animGif := TBGRAAnimatedGif.Create;
-      try
-        animGif.LoadFromStream(Document);
-        FCover.Graphic := animGif;
-        FIsHasMangaCover := True;
-      except
-        animGif.Free;
-        Document.Position := 0;
-        FCover.LoadFromStream(Document);
-        FIsHasMangaCover := True;
-      end;
+      bmp := WebPToMemBitmap(Document);
+      if Assigned(bmp) then
+        try
+          FCover.Bitmap := bmp.Bitmap;
+          FIsHasMangaCover := True;
+        finally
+          bmp.Free;
+        end
+      else
+        FIsHasMangaCover := ConvertToStillPNG('webp');
     end
-    else if (ext = 'tif') or (ext = 'tiff') or (ext = 'webp') or (ext = 'avif') or (ext = 'jxl') then
+    else if (ext = 'avif') or (ext = 'jxl') then
     begin
-      Document.Position := 0;
-      imgMagick := TImageMagickManager.Instance;
-      if imgMagick.PathFound then
-      begin
-        Output := imgMagick.ConvertStream(Document, 'gif', True, ext);
-        if Assigned(Output) and (Output.Size > 0) then
-        begin
-          Output.Position := 0;
-          animGif := TBGRAAnimatedGif.Create;
-          try
-            animGif.LoadFromStream(Output);
-            FCover.Graphic := animGif;
-            FIsHasMangaCover := True;
-          except
-            on E: Exception do
-            begin
-              animGif.Free;
-              raise;
-            end;
-          end;
-        end;
-        Output.Free;
-      end;
+      // formats the LCL cannot read natively: show a PNG still via ImageMagick
+      FIsHasMangaCover := ConvertToStillPNG(ext);
     end
     else
     begin
+      // gif/png/jpg/bmp/... are loaded natively by the LCL.
+      // animated gifs simply show their first frame.
       try
         Document.Position := 0;
         FCover.LoadFromStream(Document);
         FIsHasMangaCover := True;
       except
-        
       end;
     end;
   end;
