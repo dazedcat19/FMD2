@@ -5,7 +5,7 @@
 local domain = 'atsu.moe'
 local API_URL = 'https://' .. domain .. '/api'
 local CDN_URL = 'https://cdn.' .. domain
-local DirectoryPagination = '/explore/filteredView'
+local DirectoryPagination = '/collections/manga/documents/search?q=*&query_by=title&sort_by=dateAdded:asc&include_fields=id,title&per_page=250&page='
 
 ----------------------------------------------------------------------------------------------------
 -- Event Functions
@@ -13,20 +13,16 @@ local DirectoryPagination = '/explore/filteredView'
 
 -- Get links and names from the manga list of the current website.
 function GetNameAndLink()
-	local u = API_URL .. DirectoryPagination
-	local s = '{"filter":{"tags":[],"status":[],"types":[],"showAdult":true},"page":' .. URL .. '}'
-	HTTP.MimeType = 'application/json'
+	local u = MODULE.RootURL .. DirectoryPagination .. (tonumber(URL) + 1)
 
-	if not HTTP.POST(u, s) then return net_problem end
+	if not HTTP.GET(u) then return net_problem end
 
-	local series = CreateTXQuery(HTTP.Document).XPath('json(*).items()')
-	if series.Count == 0 then return no_error end
-
-	for v in series.Get() do
-		LINKS.Add('manga/' .. v.GetProperty('id').ToString())
-		NAMES.Add(v.GetProperty('title').ToString())
+	local x = CreateTXQuery(HTTP.Document)
+	for v in x.XPath('json(*).hits()?document?id').Get() do
+		LINKS.Add('manga/' .. v.ToString())
 	end
-	UPDATELIST.CurrentDirectoryPageNumber = UPDATELIST.CurrentDirectoryPageNumber + 1
+	x.XPathStringAll('json(*).hits()?document?title', NAMES)
+	UPDATELIST.CurrentDirectoryPageNumber = math.ceil((tonumber(x.XPathString('json(*).found')) or 0) / 250)
 
 	return no_error
 end
