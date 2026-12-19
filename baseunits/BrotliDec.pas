@@ -71,6 +71,17 @@ begin
         pBrotliDecoderSetParameter := TBrotliDecoderSetParameter(GetProcAddress(BrotliLibHandle, 'BrotliDecoderSetParameter'));
         pBrotliDecoderDecompressStream := TBrotliDecoderDecompressStream(GetProcAddress(BrotliLibHandle, 'BrotliDecoderDecompressStream'));
         pBrotliDecoderVersion := TBrotliDecoderVersion(GetProcAddress(BrotliLibHandle, 'BrotliDecoderVersion'));
+        if not (Assigned(pBrotliDecoderCreateInstance) and Assigned(pBrotliDecoderDestroyInstance) and
+                Assigned(pBrotliDecoderSetParameter) and Assigned(pBrotliDecoderDecompressStream)) then begin
+          pBrotliDecoderCreateInstance := nil;
+          pBrotliDecoderDestroyInstance := nil;
+          pBrotliDecoderSetParameter := nil;
+          pBrotliDecoderDecompressStream := nil;
+          pBrotliDecoderVersion := nil;
+          FreeLibrary(BrotliLibHandle);
+          BrotliLibHandle := 0;
+          raise EInOutError.CreateFmt(SErrLoadFailed, [DLLBrotliName]);
+        end;
         brotliLibLoaded := True;
       end else
         raise EInOutError.CreateFmt(SErrLoadFailed, [DLLBrotliName]);
