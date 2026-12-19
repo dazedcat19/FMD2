@@ -55,7 +55,7 @@ var
   zstdLibLoaded: Boolean = False;
 
 resourcestring
-  SErrLoadFailed = 'Can not load Zstd codec library "%s". Check your installation.';
+  SErrLoadFailed = 'Can not load Zstd compression library "%s". Check your installation.';
 
 function IsZstdModuleLoaded: Boolean;
 begin

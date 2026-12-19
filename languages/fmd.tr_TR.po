@@ -13,6 +13,11 @@ msgstr ""
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 "X-Poedit-SourceCharset: UTF-8\n"
 
+#: brotlidec.serrloadfailed
+#, object-pascal-format
+msgid "Can not load Brotli compression library \"%s\". Check your installation."
+msgstr ""
+
 #: checkupdate.rs_btncheckupdates
 msgctxt "checkupdate.rs_btncheckupdates"
 msgid "Check for latest version"
@@ -2190,6 +2195,10 @@ msgstr "Manga bilgisini göster"
 msgid "Change \"Save to\""
 msgstr "Değiştir \"Şuraya kaydet\""
 
+#: tmainform.mifavoritescheckmissingchapters.caption
+msgid "Check for missing chapters"
+msgstr ""
+
 #: tmainform.mifavoriteschecknewchapter.caption
 msgctxt "tmainform.mifavoriteschecknewchapter.caption"
 msgid "Check for new chapter"
@@ -2955,5 +2964,10 @@ msgstr ""
 #: webp.serrloadfailed
 #, object-pascal-format
 msgid "Can not load WebP codec library \"%s\". Check your installation."
+msgstr ""
+
+#: zstddec.serrloadfailed
+#, object-pascal-format
+msgid "Can not load Zstd compression library \"%s\". Check your installation."
 msgstr ""
 

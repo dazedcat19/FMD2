@@ -112,9 +112,7 @@ begin
   Result := '';
   ver := WebPGetDecoderVersion;
   if ver > 0 then begin
-    Result += chr(((ver shr 16) and $ff) + $30) + '.';
-    Result += chr(((ver shr  8) and $ff) + $30) + '.';
-    Result += chr(( ver         and $ff) + $30);
+    Result := Format('%d.%d.%d', [(ver shr 16) and $ff, (ver shr 8) and $ff, ver and $ff]);
   end;
 end;
 

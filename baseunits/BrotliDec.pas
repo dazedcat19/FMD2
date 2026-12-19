@@ -51,7 +51,7 @@ var
   brotliLibLoaded: Boolean = False;
 
 resourcestring
-  SErrLoadFailed = 'Can not load Brotli codec library "%s". Check your installation.';
+  SErrLoadFailed = 'Can not load Brotli compression library "%s". Check your installation.';
 
 function IsBrotliModuleLoaded: Boolean;
 begin
