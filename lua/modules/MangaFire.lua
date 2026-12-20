@@ -263,32 +263,13 @@ local function FindPolyfillChunkURL()
 end
 
 local function ExtractKeys(poly_url)
-	local subprocess = require 'fmd.subprocess'
-	local okv, nodever = subprocess.RunCommandHide('node', '-v')
-	if not okv or type(nodever) ~= 'string' or not nodever:match('v%d+%.%d+%.%d+') then
-		return false
-	end
-
-	local script_path = 'lua/utils/npm/tmp_mf_node.js'
-	local file = io.open(script_path, 'w')
-	if not file then
-		if package.config:sub(1, 1) == '\\' then
-			os.execute('mkdir "lua\\utils\\npm" 2>NUL')
-		else
-			os.execute('mkdir -p lua/utils/npm 2>/dev/null')
-		end
-		file = io.open(script_path, 'w')
-	end
-	if not file then return false end
-	file:write(EXTRACT_JS)
-	file:close()
-
-	local ok, out = subprocess.RunCommandHide('node', script_path, poly_url)
-	os.remove(script_path)
+	local nodejs = require 'utils.nodejs'
+	local out = nodejs.run_script(EXTRACT_JS, poly_url)
 	if type(out) ~= 'string' then return false end
+
 	local payload = out:match('MFKEYS:([^\r\n]+)')
 	if not payload then
-		local emsg = out:match('MFERR:([^\r\n]+)')
+		local emsg = out:match('MFERR:([^\r\n]+)') or out:match('^Error:%s*(.+)')
 		if emsg then print('Key extraction failed: ' .. emsg) end
 		return false
 	end
