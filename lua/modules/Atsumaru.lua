@@ -5,24 +5,35 @@
 local domain = 'atsu.moe'
 local API_URL = 'https://' .. domain .. '/api'
 local CDN_URL = 'https://cdn.' .. domain
-local DirectoryPagination = '/collections/manga/documents/search?q=*&query_by=title&sort_by=dateAdded:asc&include_fields=id,title&per_page=250&page='
+local DirectoryPageLimit = 250
+local DirectoryPages = '/collections/manga/documents/search?q=*&query_by=title&sort_by=dateAdded:asc&include_fields=id,title&per_page=' .. DirectoryPageLimit .. '&page='
+local crypto = require 'fmd.crypto'
 
 ----------------------------------------------------------------------------------------------------
 -- Event Functions
 ----------------------------------------------------------------------------------------------------
 
--- Get links and names from the manga list of the current website.
-function GetNameAndLink()
-	local u = MODULE.RootURL .. DirectoryPagination .. (tonumber(URL) + 1)
+-- Get the page count of the manga list of the current website.
+function GetDirectoryPageNumber()
+	local u = MODULE.RootURL .. DirectoryPages .. 1
 
 	if not HTTP.GET(u) then return net_problem end
 
-	local x = CreateTXQuery(HTTP.Document)
-	for v in x.XPath('json(*).hits()?document?id').Get() do
-		LINKS.Add('manga/' .. v.ToString())
+	PAGENUMBER = math.ceil(CreateTXQuery(crypto.HTMLEncode(HTTP.Document.ToString())).XPathString('json(*).found') / DirectoryPageLimit) or 1
+
+	return no_error
+end
+
+-- Get links and names from the manga list of the current website.
+function GetNameAndLink()
+	local u = MODULE.RootURL .. DirectoryPages .. (URL + 1)
+
+	if not HTTP.GET(u) then return net_problem end
+
+	for v in CreateTXQuery(crypto.HTMLEncode(HTTP.Document.ToString())).XPath('json(*).hits().document').Get() do
+		LINKS.Add('manga/' .. v.GetProperty('id').ToString())
+		NAMES.Add(v.GetProperty('title').ToString())
 	end
-	x.XPathStringAll('json(*).hits()?document?title', NAMES)
-	UPDATELIST.CurrentDirectoryPageNumber = math.ceil((tonumber(x.XPathString('json(*).found')) or 0) / 250)
 
 	return no_error
 end
@@ -34,13 +45,13 @@ function GetInfo()
 
 	if not HTTP.GET(u) then return net_problem end
 
-	local x = CreateTXQuery(HTTP.Document)
+	local x = CreateTXQuery(crypto.HTMLEncode(HTTP.Document.ToString()))
 	local info = x.XPath('json(*).mangaPage')
 	MANGAINFO.Title     = x.XPathString('title', info)
-	MANGAINFO.AltTitles = x.XPathString('string-join(otherNames?*, ", ")', info)
+	MANGAINFO.AltTitles = x.XPathStringAll('otherNames?*', ', ', info)
 	MANGAINFO.CoverLink = MODULE.RootURL .. '/static/' .. x.XPathString('poster?image', info)
-	MANGAINFO.Authors   = x.XPathString('string-join(authors?*?name, ", ")', info)
-	MANGAINFO.Genres    = x.XPathString('string-join((genres?*?name, type), ", ")', info)
+	MANGAINFO.Authors   = x.XPathStringAll('authors?*?name', ', ', info)
+	MANGAINFO.Genres    = x.XPathStringAll('(genres?*?name, type)', ', ', info)
 	MANGAINFO.Status    = MangaInfoStatusIfPos(x.XPathString('status', info))
 	MANGAINFO.Summary   = x.XPathString('synopsis', info)
 
@@ -110,10 +121,12 @@ function Init()
 	m.Name                     = 'Atsumaru'
 	m.RootURL                  = 'https://' .. domain
 	m.Category                 = 'English'
+	m.OnGetDirectoryPageNumber = 'GetDirectoryPageNumber'
 	m.OnGetNameAndLink         = 'GetNameAndLink'
 	m.OnGetInfo                = 'GetInfo'
 	m.OnGetPageNumber          = 'GetPageNumber'
 	m.OnCheckSite              = 'CheckSite'
+	m.SortedList               = true
 
 	local fmd = require 'fmd.env'
 	local slang = fmd.SelectedLanguage
