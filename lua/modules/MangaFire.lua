@@ -360,6 +360,9 @@ local function RequestAPI(path)
 	if not HTTP.GET(u) then return nil end
 
 	local data = HTTP.Document.ToString()
+
+	if not Trim(HTTP.Headers.Values['x-enc']) == '1' then return data end
+
 	if data == '' or data:sub(1, 1) == '{' then
 		keys_failed = true
 		return nil
