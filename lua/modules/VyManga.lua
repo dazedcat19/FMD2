@@ -1,8 +1,8 @@
 ----------------------------------------------------------------------------------------------------
--- Local Constants
+-- Module Constants
 ----------------------------------------------------------------------------------------------------
 
-local DirectoryPagination = '/search?sort=created_at&sort_type=desc&page='
+local DirectoryPages = '/search?sort=created_at&sort_type=desc&page='
 
 ----------------------------------------------------------------------------------------------------
 -- Helper Functions
@@ -24,7 +24,7 @@ end
 
 -- Get the page count of the manga list of the current website.
 function GetDirectoryPageNumber()
-	local u = MODULE.RootURL .. DirectoryPagination .. 1
+	local u = MODULE.RootURL .. DirectoryPages .. 1
 
 	if not HTTP.GET(u) then return net_problem end
 
@@ -35,14 +35,14 @@ end
 
 -- Get links and names from the manga list of the current website.
 function GetNameAndLink()
-	local u = MODULE.RootURL .. DirectoryPagination .. (URL + 1)
+	local u = MODULE.RootURL .. DirectoryPages .. (URL + 1)
 
 	if not HTTP.GET(u) then return net_problem end
 
 	local x = CreateTXQuery(HTTP.Document)
-	for v in x.XPath('//div[@class="comic-item"]/a').Get() do
+	for v in x.XPath('//div[@class="row book-list"]//a').Get() do
 		LINKS.Add(v.GetAttribute('href'))
-		NAMES.Add(x.XPathString('div[@class="comic-title"]', v))
+		NAMES.Add(x.XPathString('h3', v))
 	end
 
 	return no_error
@@ -55,17 +55,17 @@ function GetInfo()
 	if not HTTP.GET(u) then return net_problem end
 
 	local x = CreateTXQuery(HTTP.Document)
-	MANGAINFO.Title     = x.XPathString('//h1[@class="title"]')
-	MANGAINFO.AltTitles = x.XPathString('//h1[@class="title"]/following-sibling::p[1]')
-	MANGAINFO.CoverLink = x.XPathString('//div[@class="img-manga"]/img/@src')
-	MANGAINFO.Authors   = x.XPathStringAll('//p[span="Authors"]/a')
-	MANGAINFO.Artists   = x.XPathStringAll('//p[span="Artists"]/a')
-	MANGAINFO.Genres    = x.XPathStringAll('//p[span="Genres"]/a')
-	MANGAINFO.Status    = MangaInfoStatusIfPos(x.XPathString('//p[span="Status"]'))
-	MANGAINFO.Summary   = x.XPathString('//div[@class="summary"]/p[@class="content"]')
+	MANGAINFO.Title     = x.XPathString('//h1')
+	MANGAINFO.AltTitles = x.XPathString('normalize-space(//h1/following-sibling::p[1])')
+	MANGAINFO.CoverLink = x.XPathString('//img[contains(@class, "manga-cover-main")]/@src')
+	MANGAINFO.Authors   = x.XPathStringAll('//dt[text()="Authors"]/following-sibling::dd[1]/a')
+	MANGAINFO.Artists   = x.XPathStringAll('//dt[text()="Artists"]/following-sibling::dd[1]/a')
+	MANGAINFO.Genres    = x.XPathStringAll('//dt[text()="Genres"]/following-sibling::dd[1]/a')
+	MANGAINFO.Status    = MangaInfoStatusIfPos(x.XPathString('//div[contains(@class, "tw:mt-3 tw:flex")]/span[last()]'))
+	MANGAINFO.Summary   = x.XPathString('//div[@class="summary"]/div[@class="content"]')
 
 	local seen = {}
-	for v in x.XPath('//div[@class="list-group"]/a').Get() do
+	for v in x.XPath('//div[@id="v2-ch-list"]/a').Get() do
 		local title = x.XPathString('span[1]', v)
 		local occurrence = (seen[title] or 0) + 1
 		seen[title] = occurrence
