@@ -2643,7 +2643,9 @@ replacement images ("patches") over it. It decodes the page (JPG/PNG/WebP),
 pastes each patch at its position, and writes the result — no external tool
 needed. Patch rectangles are given in **percent** of the page size (like CSS
 `left` / `top` / `width` / `height`), so one patch list works at any
-resolution.
+resolution. Patches are **stretched to their rectangle** when their native
+size differs from it, mirroring what the site readers do in the browser
+(some sites ship half-resolution tiles and scale them with CSS).
 
 **Constructors:**
 
@@ -2661,14 +2663,15 @@ local patch = imagepatch.Create()    -- or .New()
 | `patch.Apply(input, output)` | method | decodes `input` (a `TStream`), pastes all queued patches, writes the result to `output` (a `TStream`); returns `true` on success, `false` if the image could not be decoded |
 | `patch.Clear()` | method | remove all queued patches |
 | `patch.Count` | read | number of queued patches |
+| `patch.CanScale` | read | `true` when this build stretches patches to their rectangle (see below); always `true` with the updated `ImagePatch` unit |
 | `patch.JpegQuality` | read/write | JPEG quality (0-100) used when the source is a JPG, default `90` |
 
 `HTTP.Document` is a `TMemoryStream`, so the usual pattern is to patch
 **in place** during `OnDownloadImage`.
 
-Real usage — `lua/modules/Royscans.lua` (the site publishes an encrypted
-`patches.js` per chapter; the module decrypts it, then restores the banner
-area of each page):
+Real usage — `lua/modules/Royscans.lua` (the site serves an encrypted patch
+bundle per chapter through `img-cdn.php`; the module fetches it, decrypts it,
+then restores the banner area of each page):
 
 ```lua
 function DownloadImage()
@@ -2677,7 +2680,11 @@ function DownloadImage()
     local list = GetPatchesForFile(json, file)   -- module-side: { {left, top, width, height, base64}, ... }
     if #list > 0 then
         local patch = require 'fmd.imagepatch'.Create()
-        patch.JpegQuality = 90
+        patch.JpegQuality = 85
+        -- true on builds that stretch patches to their rectangle
+        local ok, canScale = pcall(function() return patch.CanScale end)
+        canScale = ok and canScale == true
+        -- module-side: skip patches that need scaling when the build cannot
         for _, p in ipairs(list) do
             patch.Add(p[1], p[2], p[3], p[4], p[5])
         end
@@ -2689,9 +2696,16 @@ end
 
 > [!NOTE]
 > - Positions are rounded to whole pixels: `x = round(imageWidth * left / 100)`,
->   `y = round(imageHeight * top / 100)`. Patches are pasted **as they are** —
->   no scaling and no alpha blending — so the patch should already have the
->   exact size of its region.
+>   `y = round(imageHeight * top / 100)`.
+> - Each patch is **scaled to its rectangle**: when the patch's native size
+>   differs from `round(imageWidth * width / 100)` ×
+>   `round(imageHeight * height / 100)`, it is resampled (bilinear, via
+>   `TMemBitmap.ResampleLarger` / `ResampleSmaller`) before being pasted.
+>   Patches that already match the rectangle are pasted **as they are** —
+>   no alpha blending. Older builds without this change ignore `width` /
+>   `height` entirely and paste patches at their native size; a module can
+>   detect that case with `patch.CanScale` and skip patches whose tile size
+>   does not match the rectangle.
 > - Patches that extend past the image edge are clipped.
 > - Patches are pasted in the order they were added; later ones overwrite
 >   earlier ones.

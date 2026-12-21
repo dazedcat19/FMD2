@@ -51,14 +51,21 @@ begin
   Result := 1;
 end;
 
+function imagepatch_getcanscale(L: Plua_State): Integer; cdecl;
+begin
+  lua_pushboolean(L, True);
+  Result := 1;
+end;
+
 const
   constructs: packed array [0..2] of luaL_Reg = (
     (name: 'New'; func: @imagepatch_create),
     (name: 'Create'; func: @imagepatch_create),
     (name: nil; func: nil)
     );
-  props: packed array[0..1] of luaL_Reg_prop = (
+  props: packed array[0..2] of luaL_Reg_prop = (
     (name: 'Count'; funcget: @imagepatch_getcount; funcset: nil),
+    (name: 'CanScale'; funcget: @imagepatch_getcanscale; funcset: nil),
     (name: nil; funcget: nil; funcset: nil)
     );
   methods: packed array [0..3] of luaL_Reg = (
