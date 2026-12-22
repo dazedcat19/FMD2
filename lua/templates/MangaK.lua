@@ -1,14 +1,14 @@
 ----------------------------------------------------------------------------------------------------
--- Module Initialization
+-- Template Initialization
 ----------------------------------------------------------------------------------------------------
 
 local _M = {}
 
 ----------------------------------------------------------------------------------------------------
--- Local Constants
+-- Template Configuration
 ----------------------------------------------------------------------------------------------------
 
-local DirectoryPagination = '/titles/search?sort=newest&limit=50&page='
+local DirectoryPages = '/titles/search?sort=newest&limit=50&page='
 
 ----------------------------------------------------------------------------------------------------
 -- Event Functions
@@ -16,7 +16,7 @@ local DirectoryPagination = '/titles/search?sort=newest&limit=50&page='
 
 -- Get the page count of the manga list of the current website.
 function _M.GetDirectoryPageNumber()
-	local u = API_URL .. DirectoryPagination .. 1
+	local u = API_URL .. DirectoryPages .. 1
 
 	if not HTTP.GET(u) then return net_problem end
 
@@ -27,7 +27,7 @@ end
 
 -- Get links and names from the manga list of the current website.
 function _M.GetNameAndLink()
-	local u = API_URL .. DirectoryPagination .. (URL + 1)
+	local u = API_URL .. DirectoryPages .. (URL + 1)
 
 	if not HTTP.GET(u) then return net_problem end
 
@@ -78,7 +78,7 @@ function _M.GetPageNumber()
 
 	if not HTTP.GET(u) then return false end
 
-	CreateTXQuery(HTTP.Document).XPathStringAll('json(//script[@id="__NEXT_DATA__"]).props.pageProps.initialChapter.images()', TASK.PageLinks)
+	CreateTXQuery(HTTP.Document).XPathStringAll('json(//script[@id="__NEXT_DATA__"]).props.pageProps.initialChapter.pages().url', TASK.PageLinks)
 
 	return true
 end
@@ -91,7 +91,7 @@ function _M.BeforeDownloadImage()
 end
 
 ----------------------------------------------------------------------------------------------------
--- Module After-Initialization
+-- Template After-Initialization
 ----------------------------------------------------------------------------------------------------
 
 return _M
