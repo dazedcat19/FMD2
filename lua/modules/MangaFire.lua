@@ -93,7 +93,10 @@ function get(url, redirects, htmlMode) {
 const webcrypto = crypto.webcrypto;
 const realSubtle = webcrypto.subtle;
 const IMPORTS = [];
-const subtle = Object.create(realSubtle);
+const subtle = {};
+for (const k of ['importKey', 'sign', 'verify', 'digest', 'encrypt', 'decrypt', 'generateKey', 'deriveKey', 'deriveBits', 'exportKey', 'wrapKey', 'unwrapKey']) {
+  if (typeof realSubtle[k] === 'function') subtle[k] = realSubtle[k].bind(realSubtle);
+}
 subtle.importKey = function (fmt, key, alg, ext, use) {
   let khex = '';
   try {
@@ -212,10 +215,19 @@ sandbox.window = sandbox; sandbox.self = sandbox; sandbox.globalThis = sandbox;
 
     // ---- run the VM chunk
     vm.createContext(sandbox);
+    vm.runInContext(`
+      globalThis.__mfDPTargets = [];
+      const __origDP = Object.defineProperty;
+      Object.defineProperty = function (t, k, d) { try { globalThis.__mfDPTargets.push(t); } catch (e) {} return __origDP.call(Object, t, k, d); };
+    `, sandbox);
     try { new vm.Script(polyBody, { filename: 'polyfill.js' }).runInContext(sandbox); } catch (e) { console.error('body err:', e.message, ((e.stack || '').match(/polyfill\.js:\d+:\d+/g) || []).slice(0, 3).join(' ')); }
 
     // ---- find the VM registry
     const reg = vm.runInContext(`(function(){
+      const seen = new Set();
+      for (const t of (globalThis.__mfDPTargets || [])) {
+        try { if (t && !seen.has(t)) { seen.add(t); if (typeof t._readKeys === 'function' && typeof t._signRequest === 'function') return t; } } catch (e) {}
+      }
       for (const k of Object.getOwnPropertyNames(globalThis)) {
         try { const v = globalThis[k]; if (v && typeof v === 'object' && typeof v._readKeys === 'function' && typeof v._signRequest === 'function') return v; } catch (e) {}
       }
@@ -361,7 +373,7 @@ local function RequestAPI(path)
 
 	local data = HTTP.Document.ToString()
 
-	if not Trim(HTTP.Headers.Values['x-enc']) == '1' then return data end
+	if Trim(HTTP.Headers.Values['x-enc']) ~= '1' then return data end
 
 	if data == '' or data:sub(1, 1) == '{' then
 		keys_failed = true
