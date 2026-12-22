@@ -304,7 +304,7 @@ console.log(JSON.stringify(out));
 	if type(parsed.prefix) == 'string' and parsed.prefix ~= '' then
 		MODULE.Storage['mf_vrf_prefix'] = parsed.prefix
 	end
-	print('MangaFire: refreshed API keys from live bundle')
+	print('MangaFire: refreshed API keys from live bundle (prefix=' .. tostring(parsed.prefix) .. ', hmac=' .. parsed.hmac:sub(1, 12) .. '..., aes=' .. parsed.aes:sub(1, 12) .. '...)')
 	return true
 end
 
