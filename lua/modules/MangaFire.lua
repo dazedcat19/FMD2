@@ -6,9 +6,9 @@ local RootURL = 'https://mangafire.to'
 local API_PREFIX = '/api/v2'
 local DirectoryPagination = '/titles?limit=60&order%5Bcreated_at%5D=desc&with_total=1&page='
 local VRF_TIME_STEP = 600
-local DEFAULT_VRF_PREFIX = 'uqe'
-local DEFAULT_HMAC_KEY_HEX = 'ea2b4091575ef4e51b4af55fcc99ba8f583c16f7c313a01d5c7ba0cf5bb275f7'
-local DEFAULT_AES_KEY_HEX = 'cab4f4d04091a475fd8f4dfdd92e0d9a042e7b709fddf48e4a05b600321152fb'
+local DEFAULT_VRF_PREFIX = 'c73'
+local DEFAULT_HMAC_KEY_HEX = '24e4974e56764a1320c9461fda6420c4148f2d8cd9c6485abd5f01bf030ca755'
+local DEFAULT_AES_KEY_HEX = 'fa5bc870776521c5137b5235e36aebe06b6765d06be3ee42a0c188c956fe0a2e'
 local KEY_REFRESH_COOLDOWN = 60
 local json = require 'utils.json'
 
@@ -283,7 +283,7 @@ console.log(JSON.stringify(out));
 		return false
 	end
 
-	local js_code = string.format([[try { const proc = typeof process !== 'undefined' ? process : (this.constructor.constructor('return process'))(); const req = typeof require !== 'undefined' ? require : proc.mainModule.require; const cp = req('child_process'); const path = req('path'); const res = cp.execFileSync(proc.execPath, [path.resolve('%s')], { encoding: 'utf8', timeout: 4500 }); console.log(res.trim()); } catch (e) { console.error('MANGAFIRE_KEY_ERR: ' + e.message); }]], runner_path)
+	local js_code = string.format([[try { const proc = typeof process !== 'undefined' ? process : (this.constructor.constructor('return process'))(); const req = typeof require !== 'undefined' ? require : proc.mainModule.require; const cp = req('child_process'); const path = req('path'); const res = cp.execFileSync(proc.execPath, [path.resolve('%s')], { encoding: 'utf8', timeout: 15000 }); console.log(res.trim()); } catch (e) { console.error('MANGAFIRE_KEY_ERR: ' + e.message); }]], runner_path)
 
 	local out = RunNode(js_code)
 	CleanupTempFiles()
@@ -319,11 +319,16 @@ local function ApiGet(path, retried)
 	HTTP.Headers.Values['Accept'] = 'application/json'
 	HTTP.Headers.Values['Referer'] = MODULE.RootURL .. '/'
 
-	if not HTTP.GET(u) then
-		print('MangaFire: HTTP.GET failed (' .. tostring(HTTP.ResultCode) .. ') for ' .. path)
-		if HTTP.ResultCode == 403 and not retried and RefreshKeys() then
+	local ok_get = HTTP.GET(u)
+	if HTTP.ResultCode == 403 or HTTP.ResultCode == 401 then
+		print('MangaFire: HTTP ' .. tostring(HTTP.ResultCode) .. ' for ' .. path)
+		if not retried and RefreshKeys() then
 			return ApiGet(path, true)
 		end
+		return nil
+	end
+	if not ok_get then
+		print('MangaFire: HTTP.GET failed (' .. tostring(HTTP.ResultCode) .. ') for ' .. path)
 		return nil
 	end
 
