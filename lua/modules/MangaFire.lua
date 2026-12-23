@@ -1,16 +1,10 @@
 ----------------------------------------------------------------------------------------------------
--- Local Constants
+-- Module Constants
 ----------------------------------------------------------------------------------------------------
 
-local RootURL = 'https://mangafire.to'
-local API_PREFIX = '/api/v2'
-local DirectoryPagination = '/titles?limit=60&order%5Bcreated_at%5D=desc&with_total=1&page='
-local VRF_TIME_STEP = 600
-local DEFAULT_VRF_PREFIX = 'c73'
-local DEFAULT_HMAC_KEY_HEX = '24e4974e56764a1320c9461fda6420c4148f2d8cd9c6485abd5f01bf030ca755'
-local DEFAULT_AES_KEY_HEX = 'fa5bc870776521c5137b5235e36aebe06b6765d06be3ee42a0c188c956fe0a2e'
-local KEY_REFRESH_COOLDOWN = 60
-local json = require 'utils.json'
+local API_PATH = '/api/v2'
+local DirectoryPagination = '/titles?limit=50&order[chapter_updated_at]=desc&page='
+local crypto = require 'fmd.crypto'
 
 local Langs = {
 	{   nil, 'All' },
@@ -20,44 +14,372 @@ local Langs = {
 	{ 'pt-br', 'Portuguese (Br)' },
 	{  'pt', 'Portuguese (Pt)' },
 	{ 'es-la', 'Spanish (LATAM)' },
-	{  'es', 'Spanish (Es)' },
-	{  'ko', 'Korean' },
-	{  'zh', 'Chinese' },
-	{ 'zh-hk', 'Chinese (HK)' },
-	{  'vi', 'Vietnamese' }
+	{  'es', 'Spanish (Es)' }
 }
 
 ----------------------------------------------------------------------------------------------------
 -- Helper Functions
 ----------------------------------------------------------------------------------------------------
 
-local BASE36 = '0123456789abcdefghijklmnopqrstuvwxyz'
-local BASE64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'
-
 local function ToBase36(n)
-	if n <= 0 then return '0' end
-	local t = {}
-	while n > 0 do
-		local r = n % 36
-		t[#t + 1] = BASE36:sub(r + 1, r + 1)
+	local chars = '0123456789abcdefghijklmnopqrstuvwxyz'
+	local s = ''
+	repeat
+		local d = n % 36
+		s = chars:sub(d + 1, d + 1) .. s
 		n = math.floor(n / 36)
-	end
-	for i = 1, math.floor(#t / 2) do
-		t[i], t[#t - i + 1] = t[#t - i + 1], t[i]
-	end
-	return table.concat(t)
+	until n == 0
+	return s
 end
 
--- Binary-safe pure-Lua HexToStr (avoids NUL-byte truncation in older fmd.crypto builds)
+local function HexValid(s)
+	return s and #s == 64 and s:find('^%x+$')
+end
+
+local function TokenValid(s)
+	return s and #s >= 1 and #s <= 16 and s:find('^%w+$')
+end
+
+local keys_loaded = false
+local keys_failed = false
+local reextract_done = false
+
+local EXTRACT_JS = [[
+'use strict';
+const https = require('https');
+const vm = require('vm');
+const crypto = require('crypto');
+const hex = (b) => Buffer.from(b).toString('hex');
+
+const HOME = 'https://mangafire.to';
+const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36';
+const WATCHDOG_MS = 45000;
+
+function finish(payload) {
+  console.log(payload.startsWith('MF') ? payload : 'MFERR:' + payload);
+  process.exit(0);
+}
+setTimeout(() => { try { finish('MFERR:watchdog timeout'); } catch (e) { process.exit(0); } }, WATCHDOG_MS).unref();
+
+function get(url, redirects, htmlMode) {
+  return new Promise((resolve, reject) => {
+    const headers = {
+      'User-Agent': UA,
+      Accept: htmlMode ? 'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8' : '*/*',
+      'Accept-Language': 'en-US,en;q=0.9',
+      'Sec-Fetch-Dest': htmlMode ? 'document' : 'script',
+      'Sec-Fetch-Mode': htmlMode ? 'navigate' : 'no-cors',
+      'Sec-Fetch-Site': htmlMode ? 'none' : 'cross-site',
+    };
+    if (htmlMode) headers['Upgrade-Insecure-Requests'] = '1';
+    const req = https.get(url, { headers: headers }, (res) => {
+      if ([301, 302, 303, 307, 308].includes(res.statusCode) && res.headers.location && (redirects || 0) < 4) {
+        res.resume();
+        const next = new URL(res.headers.location, url).href;
+        return resolve(get(next, (redirects || 0) + 1));
+      }
+      if (res.statusCode !== 200) { res.resume(); return reject(new Error('HTTP ' + res.statusCode + ' for ' + url)); }
+      const chunks = [];
+      res.on('data', (d) => chunks.push(d));
+      res.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
+      res.on('error', reject);
+    });
+    req.on('error', reject);
+    req.setTimeout(20000, () => req.destroy(new Error('timeout ' + url)));
+  });
+}
+
+// ---- sandbox mocks
+const webcrypto = crypto.webcrypto;
+const realSubtle = webcrypto.subtle;
+const IMPORTS = [];
+const subtle = {};
+for (const k of ['importKey', 'sign', 'verify', 'digest', 'encrypt', 'decrypt', 'generateKey', 'deriveKey', 'deriveBits', 'exportKey', 'wrapKey', 'unwrapKey']) {
+  if (typeof realSubtle[k] === 'function') subtle[k] = realSubtle[k].bind(realSubtle);
+}
+subtle.importKey = function (fmt, key, alg, ext, use) {
+  let khex = '';
+  try {
+    if (key instanceof ArrayBuffer) khex = hex(key);
+    else if (ArrayBuffer.isView(key)) khex = hex(key.buffer.slice(key.byteOffset, key.byteOffset + key.byteLength));
+    else khex = String(key);
+  } catch (e) {}
+  IMPORTS.push({ fmt: String(fmt), alg: String((alg && alg.name) || ''), use: String(use || ''), khex });
+  return realSubtle.importKey(fmt, key, alg, ext, use);
+};
+class TextEncoderC {
+  encode(s = '') { return new Uint8Array(Buffer.from(String(s), 'utf8')); }
+  encodeInto(s, u8) { const b = Buffer.from(String(s), 'utf8'); u8.set(b.subarray(0, u8.length)); return { read: b.length, written: Math.min(b.length, u8.length) }; }
+}
+class TextDecoderC {
+  constructor(enc) { this.enc = enc || 'utf-8'; }
+  decode(b) { return Buffer.from(b || []).toString(this.enc.startsWith('utf') ? 'utf8' : this.enc); }
+}
+class URLSearchParamsC {
+  constructor(init) { this._m = new Map(); if (typeof init === 'string') { for (const part of String(init).replace(/^\?/, '').split('&')) { if (!part) continue; const i = part.indexOf('='); const k = i < 0 ? part : part.slice(0, i); const v = i < 0 ? '' : part.slice(i + 1); this._m.set(decodeURIComponent(k), decodeURIComponent(v.replace(/\+/g, ' '))); } } else if (init && typeof init === 'object') { for (const [k, v] of Object.entries(init)) this.set(k, v); } }
+  get(k) { return this._m.has(String(k)) ? this._m.get(String(k)) : null; }
+  set(k, v) { this._m.set(String(k), String(v)); }
+  has(k) { return this._m.has(String(k)); }
+  delete(k) { this._m.delete(String(k)); }
+  append(k, v) { if (!this._m.has(String(k))) this._m.set(String(k), String(v)); }
+  forEach(cb) { for (const [k, v] of this._m) cb(v, k, this); }
+  toString() { return [...this._m].map(([k, v]) => encodeURIComponent(k) + '=' + encodeURIComponent(v)).join('&'); }
+  [Symbol.iterator]() { return this._m[Symbol.iterator](); }
+}
+class URLC {
+  constructor(u, base) {
+    const full = base !== undefined ? new URL2base(u, base) : null;
+    if (full) { Object.assign(this, { href: full.href, origin: full.origin, protocol: full.protocol, host: full.host, hostname: full.hostname, port: full.port, pathname: full.pathname, search: full.search, hash: full.hash }); }
+    else { const s = String(u); const m = s.match(/^([a-z][a-z0-9+.-]*:)\/\/([^/?#]*)([^?#]*)(\?[^#]*)?(#.*)?$/i); if (!m) { this.href = s; return; } this.protocol = m[1]; this.host = m[2]; this.hostname = m[2].split(':')[0]; this.port = m[2].split(':')[1] || ''; this.pathname = m[3] || '/'; this.search = m[4] || ''; this.hash = m[5] || ''; this.origin = m[1] + '//' + m[2]; this.href = s; }
+    this.searchParams = new URLSearchParamsC(this.search);
+  }
+  toString() { return this.href; }
+  static createObjectURL() { return 'blob:stub'; }
+  static revokeObjectURL() {}
+}
+function URL2base(u, base) { return new (require('url').URL)(u, base); }
+class FormDataC { constructor() { this._e = []; } append(k, v) { this._e.push([k, v]); } get(k) { const e = this._e.find((x) => x[0] === k); return e ? e[1] : null; } has(k) { return this._e.some((x) => x[0] === k); } }
+class BlobC { constructor(parts) { this._p = parts || []; } get size() { return this._p.reduce((a, p) => a + ((p && p.length) || 0), 0); } }
+const mkStorage = () => { const s = Object.create(null); return { getItem: (k) => (k in s ? s[k] : null), setItem: (k, v) => { s[k] = String(v); }, removeItem: (k) => { delete s[k]; }, clear: () => { for (const k of Object.keys(s)) delete s[k]; }, get length() { return Object.keys(s).length; }, key: (i) => Object.keys(s)[i] ?? null }; };
+const sandbox = {
+  console: { log() {}, error() {}, warn() {}, info() {}, debug() {}, trace() {} },
+  navigator: { appCodeName: 'Mozilla', userAgent: UA, platform: 'Win32', languages: ['en-US'], language: 'en-US', hardwareConcurrency: 8, cookieEnabled: true, onLine: true, webdriver: false, vendor: 'Google Inc.', productSub: '20030107' },
+  crypto: { subtle, getRandomValues: (a) => webcrypto.getRandomValues(a), randomUUID: () => webcrypto.randomUUID() },
+  document: (() => { const d = { createElement: () => ({ style: {}, setAttribute() {}, appendChild() {}, remove() {}, attachShadow: () => ({}) }), createDocumentFragment: () => ({ appendChild() {} }), getElementById: () => null, querySelector: () => null, querySelectorAll: () => [], getElementsByTagName: () => [], getElementsByClassName: () => [], addEventListener() {}, removeEventListener() {}, dispatchEvent: () => true, documentElement: { style: {}, setAttribute() {}, getAttribute: () => null }, head: { appendChild() {}, removeChild() {} }, body: { appendChild() {}, removeChild() {}, style: {} }, createEvent: () => ({ initEvent() {} }), currentScript: null, readyState: 'complete', visibilityState: 'visible', hidden: false, title: '', documentURI: HOME + '/' }; let ck = ''; Object.defineProperty(d, 'cookie', { get: () => ck, set: (v) => { ck = String(v); } }); return d; })(),
+  localStorage: mkStorage(), sessionStorage: mkStorage(),
+  location: { href: HOME + '/', protocol: 'https:', host: 'mangafire.to', hostname: 'mangafire.to', origin: HOME, pathname: '/', search: '', hash: '', port: '', assign() {}, replace() {}, reload() {} },
+  screen: { width: 1920, height: 1080, availWidth: 1920, availHeight: 1040, colorDepth: 24, pixelDepth: 24 },
+  history: { length: 1, state: null, pushState() {}, replaceState() {}, back() {}, forward() {}, go() {} },
+  performance: { now: () => Date.now(), timeOrigin: Date.now(), getEntriesByType: () => [], getEntriesByName: () => [], mark() {}, measure() {}, clearMarks() {}, clearMeasures() {} },
+  setTimeout: () => 0, clearTimeout() {}, setInterval: () => 0, clearInterval() {},
+  requestAnimationFrame: () => 0, cancelAnimationFrame() {},
+  alert() {}, confirm: () => false, prompt: () => null,
+  atob: (s) => Buffer.from(String(s), 'base64').toString('binary'),
+  btoa: (s) => Buffer.from(String(s), 'binary').toString('base64'),
+  fetch: () => Promise.reject(new Error('fetch disabled')),
+  XMLHttpRequest: function () { this.open = () => {}; this.send = () => {}; this.setRequestHeader = () => {}; this.addEventListener = () => {}; },
+  WebSocket: function () {}, Worker: function () {}, Image: function () {},
+  MutationObserver: function () { this.observe = () => {}; this.disconnect = () => {}; },
+  IntersectionObserver: function () { this.observe = () => {}; this.disconnect = () => {}; },
+  ResizeObserver: function () { this.observe = () => {}; this.disconnect = () => {}; },
+  CustomEvent: function (t, o) { this.type = t; this.detail = o && o.detail; },
+  Event: function (t) { this.type = t; },
+  getComputedStyle: () => ({ getPropertyValue: () => '' }),
+  matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} }),
+  scroll() {}, scrollTo() {}, innerWidth: 1920, innerHeight: 1080, devicePixelRatio: 1,
+  TextEncoder: TextEncoderC, TextDecoder: TextDecoderC, URLSearchParams: URLSearchParamsC, URL: URLC,
+  Blob: BlobC, File: class {}, FormData: FormDataC,
+  Headers: class { get() { return null; } set() {} has() { return false; } },
+  Request: class {}, Response: class {},
+  DOMParser: class { parseFromString() { return { querySelector: () => null, querySelectorAll: () => [] }; } },
+  AbortController: class { constructor() { this.signal = {}; } abort() {} },
+  structuredClone: (x) => JSON.parse(JSON.stringify(x)),
+  queueMicrotask: (fn) => Promise.resolve().then(fn),
+};
+sandbox.window = sandbox; sandbox.self = sandbox; sandbox.globalThis = sandbox;
+
+(async () => {
+  try {
+    // ---- locate the polyfill (VM) chunk: argv[2] overrides, else scan the homepage
+    let polyUrl = process.argv[2] || '';
+    if (!polyUrl) {
+      const home = await get(HOME + '/', 0, true);
+      const m = home.match(/(?:https?:\/\/[\w.-]+)?\/build\/[\w-]+\/assets\/polyfill-[\w-]+\.js/);
+      if (!m) finish('MFERR:no polyfill chunk in homepage');
+      polyUrl = m[0].startsWith('http') ? m[0] : HOME + m[0];
+    }
+    const polySrc = await get(polyUrl);
+
+    // ---- resolve the runtime sibling from the import statement and fetch it
+    const imp = polySrc.match(/import\{([^}]*)\}from"([^"]*)"/);
+    if (!imp) finish('MFERR:no import statement in polyfill chunk');
+    const runtimeUrl = new URL(imp[2], polyUrl).href;
+    const runtimeSrc = await get(runtimeUrl);
+
+    // ---- generic ESM -> plain-script transform
+    const expRt = runtimeSrc.match(/;?export\{([^}]*)\};?/);
+    if (!expRt) finish('MFERR:no export in runtime chunk');
+    const rtMap = {}; // exported name -> source identifier
+    for (const pair of expRt[1].split(',')) {
+      const pm = pair.match(/^\s*([$\w]+)(?:\s+as\s+([$\w]+))?\s*$/);
+      if (pm) { const srcName = pm[2] || pm[1]; rtMap[srcName] = pm[1]; }
+    }
+    const runtimeBody = runtimeSrc.replace(expRt[0], ';globalThis.__mfRuntime={' + Object.keys(rtMap).map((k) => JSON.stringify(k) + ':' + rtMap[k]).join(',') + '};');
+    // import{src as local, src2 as local2, ...} from "..." -> bind each local from __mfRuntime
+    const bindings = imp[1].split(',').map((p) => p.match(/^\s*([$\w]+)(?:\s+as\s+([$\w]+))?\s*$/)).filter(Boolean)
+      .map((pm) => 'const ' + (pm[2] || pm[1]) + '=globalThis.__mfRuntime[' + JSON.stringify(pm[1]) + '];').join('');
+    if (!bindings) finish('MFERR:unparsed import bindings');
+    const expPf = polySrc.match(/;?export\{[^}]*\};?\s*$/) || polySrc.match(/;?export\{[^}]*\};?/);
+    const polyBody = polySrc.replace(imp[0], '(function(){' + runtimeBody + '})();' + bindings)
+      .replace(expPf ? expPf[0] : /;?export\{[^}]*\};?/, ';');
+
+    // ---- run the VM chunk
+    vm.createContext(sandbox);
+    vm.runInContext(`
+      globalThis.__mfDPTargets = [];
+      const __origDP = Object.defineProperty;
+      Object.defineProperty = function (t, k, d) { try { globalThis.__mfDPTargets.push(t); } catch (e) {} return __origDP.call(Object, t, k, d); };
+    `, sandbox);
+    try { new vm.Script(polyBody, { filename: 'polyfill.js' }).runInContext(sandbox); } catch (e) { console.error('body err:', e.message, ((e.stack || '').match(/polyfill\.js:\d+:\d+/g) || []).slice(0, 3).join(' ')); }
+
+    // ---- find the VM registry
+    const reg = vm.runInContext(`(function(){
+      const seen = new Set();
+      for (const t of (globalThis.__mfDPTargets || [])) {
+        try { if (t && !seen.has(t)) { seen.add(t); if (typeof t._readKeys === 'function' && typeof t._signRequest === 'function') return t; } } catch (e) {}
+      }
+      for (const k of Object.getOwnPropertyNames(globalThis)) {
+        try { const v = globalThis[k]; if (v && typeof v === 'object' && typeof v._readKeys === 'function' && typeof v._signRequest === 'function') return v; } catch (e) {}
+      }
+      return null;
+    })()`, sandbox, { timeout: 15000 });
+    if (!reg) finish('MFERR:VM registry not found');
+
+    // ---- trigger key import; keys arrive via the hooked importKey
+    if (typeof reg.init === 'function') { try { await reg.init(); } catch (e) {} }
+    let read = null;
+    for (let i = 0; i < 3 && !(read && read.ko); i++) {
+      try { read = await reg._readKeys(); } catch (e) { read = null; }
+      if (!(read && read.ko)) { try { await reg._signRequest({ url: '/api/v2/me', method: 'get', params: {}, headers: {} }, (c) => HOME + ((c && c.url) || '')); } catch (e) {} }
+    }
+    if (!IMPORTS.length) finish('MFERR:no importKey observed');
+
+    // ---- pick the first raw 32-byte sign + decrypt keys
+    let vrf = null, api = null;
+    for (const im of IMPORTS) {
+      if (im.fmt === 'raw' && /^[0-9a-f]{64}$/.test(im.khex)) {
+        if (/HMAC/i.test(im.alg) && im.use === 'sign' && !vrf) vrf = im.khex;
+        if (/AES-GCM/i.test(im.alg) && String(im.use).indexOf('decrypt') >= 0 && !api) api = im.khex;
+      }
+    }
+    if (!vrf || !api) finish('MFERR:keys incomplete');
+
+    const prefix = (read && typeof read.ko === 'string' && /^[a-z0-9]{1,8}$/i.test(read.ko)) ? read.ko.toLowerCase() : '';
+    finish('MFKEYS:' + JSON.stringify({ vrf: vrf, api: api, prefix: prefix, gen: (read && read.ko) || '' }));
+  } catch (e) {
+    finish('MFERR:' + String((e && e.message) || e).slice(0, 200));
+  }
+})();
+]]
+
+local function FindPolyfillChunkURL()
+	if not HTTP.GET(MODULE.RootURL) then return '' end
+	local doc = HTTP.Document.ToString()
+	local url = doc:match('(https?://[%w%.%-]+/build/[%w%-]+/assets/polyfill%-[%w%-]+%.js)')
+	if not url then
+		local rel = doc:match('(/build/[%w%-]+/assets/polyfill%-[%w%-]+%.js)')
+		if rel then url = MODULE.RootURL .. rel end
+	end
+	if not url then return '' end
+	return url
+end
+
+local function ExtractKeys(poly_url)
+	local nodejs = require 'utils.nodejs'
+	local out = nodejs.run_script(EXTRACT_JS, poly_url)
+	if type(out) ~= 'string' then return false end
+
+	local payload = out:match('MFKEYS:([^\r\n]+)')
+	if not payload then
+		local emsg = out:match('MFERR:([^\r\n]+)') or out:match('^Error:%s*(.+)')
+		if emsg then print('Key extraction failed: ' .. emsg) end
+		return false
+	end
+	local vrf = payload:match('"vrf"%s*:%s*"([%x]+)"')
+	local api = payload:match('"api"%s*:%s*"([%x]+)"')
+	local prefix = payload:match('"prefix"%s*:%s*"([%w]+)"')
+	if not (HexValid(vrf) and HexValid(api)) then return false end
+	MODULE.Storage['mf_vrf_key'] = vrf:lower()
+	MODULE.Storage['mf_api_key'] = api:lower()
+	if TokenValid(prefix) then
+		MODULE.Storage['mf_vrf_prefix'] = prefix
+	end
+	return true
+end
+
+local function FetchKeysFromURL()
+	local url = MODULE.Storage['mf_keys_url']
+	if not url then return false end
+	if not HTTP.GET(url) then return false end
+	local body = HTTP.Document.ToString()
+	local vrf = body:match('vrf_key%s*=%s*([%x]+)')
+	local api = body:match('api_key%s*=%s*([%x]+)')
+	if not (HexValid(vrf) and HexValid(api)) then return false end
+	MODULE.Storage['mf_vrf_key'] = vrf:lower()
+	MODULE.Storage['mf_api_key'] = api:lower()
+	local prefix = body:match('prefix%s*=%s*([%w]+)')
+	if TokenValid(prefix) then
+		MODULE.Storage['mf_vrf_prefix'] = prefix
+	end
+	return true
+end
+
+local function LoadKeyOverrides()
+	if keys_loaded and not keys_failed then return end
+	keys_loaded = true
+
+	local need_extract = false
+	local drop_cache = false
+	if keys_failed then
+		keys_failed = false
+		if not reextract_done then
+			reextract_done = true
+			if not FetchKeysFromURL() then
+				need_extract = true
+				drop_cache = true
+			end
+		end
+	else
+		if not FetchKeysFromURL() and (MODULE.Storage['mf_vrf_key'] == '' or MODULE.Storage['mf_api_key'] == '' or MODULE.Storage['mf_vrf_prefix'] == '') then
+			need_extract = true
+			drop_cache = true
+		end
+	end
+
+	if need_extract then
+		if ExtractKeys(FindPolyfillChunkURL()) then
+			drop_cache = false
+		else
+			keys_loaded = false
+		end
+	end
+	if drop_cache then
+		MODULE.Storage['mf_vrf_key'] = ''
+		MODULE.Storage['mf_api_key'] = ''
+		MODULE.Storage['mf_vrf_prefix'] = ''
+	end
+end
+
+local BASE64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'
+
+local DECRYPT_JS = [[
+'use strict';
+const fs = require('fs');
+const crypto = require('crypto');
+const zlib = require('zlib');
+try {
+  const raw = fs.readFileSync(process.argv[2]);
+  const d = crypto.createDecipheriv('aes-256-gcm', Buffer.from(process.argv[3], 'hex'), raw.subarray(0, 12));
+  d.setAuthTag(raw.subarray(raw.length - 16));
+  const dec = Buffer.concat([d.update(raw.subarray(12, raw.length - 16)), d.final()]);
+  process.stdout.write(zlib.inflateRawSync(dec));
+} catch (e) {
+  process.stderr.write(e.message);
+  process.exit(1);
+}
+]]
+
 local function HexToStr(hex)
 	return (hex:gsub('..', function(cc)
 		return string.char(tonumber(cc, 16))
 	end))
 end
 
--- Binary-safe pure-Lua Base64 (avoids NUL-byte truncation in older fmd.crypto.EncodeBase64)
-local function EncodeBase64(data)
-	return ((data:gsub('.', function(x)
+local function EncodeBase64URL(data)
+	if crypto.EncodeBase64URL then
+		return crypto.EncodeBase64URL(data)
+	end
+	return (((data:gsub('.', function(x)
 		local r, bits = '', x:byte()
 		for i = 8, 1, -1 do
 			r = r .. (bits % 2 ^ i - bits % 2 ^ (i - 1) > 0 and '1' or '0')
@@ -70,335 +392,83 @@ local function EncodeBase64(data)
 			c = c + (x:sub(i, i) == '1' and 2 ^ (6 - i) or 0)
 		end
 		return BASE64:sub(c + 1, c + 1)
-	end) .. ({ '', '==', '=' })[#data % 3 + 1])
+	end) .. ({ '', '==', '=' })[#data % 3 + 1]):gsub('%+', '-'):gsub('/', '_'):gsub('=+$', ''))
 end
 
-local function EncodeBase64URL(data)
-	local crypto = require 'fmd.crypto'
-	if crypto.EncodeBase64URL then
-		return crypto.EncodeBase64URL(data)
-	end
-	return EncodeBase64(data):gsub('%+', '-'):gsub('/', '_'):gsub('=+$', '')
-end
-
-local function RunNode(js_code)
-	local nodejs = require 'utils.nodejs'
-	if nodejs.run_script then
-		return nodejs.run_script(js_code)
-	end
-	return nodejs.run_js(js_code)
-end
-
-local function GetActiveKeys()
-	local hmac_hex = MODULE.Storage['mf_hmac_key']
-	local aes_hex  = MODULE.Storage['mf_aes_key']
-	local prefix   = MODULE.Storage['mf_vrf_prefix']
-	if not hmac_hex or hmac_hex == '' then hmac_hex = DEFAULT_HMAC_KEY_HEX end
-	if not aes_hex or aes_hex == '' then aes_hex = DEFAULT_AES_KEY_HEX end
-	if not prefix or prefix == '' then prefix = DEFAULT_VRF_PREFIX end
-	return hmac_hex, aes_hex, prefix
-end
-
-local function GenerateVRF(api_path, hmac_hex, prefix)
-	local crypto = require 'fmd.crypto'
-	local bucket = ToBase36(math.floor(os.time() / VRF_TIME_STEP))
-	local msg = bucket .. '\n' .. api_path
-	local key = HexToStr(hmac_hex)
+local function GenerateVRF(path)
+	local key_hex = MODULE.Storage['mf_vrf_key']
+	local prefix = MODULE.Storage['mf_vrf_prefix']
+	if key_hex == '' or prefix == '' then return nil end
+	local segment = ToBase36(math.floor(os.time() / 600))
+	local msg = segment .. '\n' .. path
 	local mac
 	if crypto.HMAC_SHA256 then
-		mac = crypto.HMAC_SHA256(msg, key)
+		mac = crypto.HMAC_SHA256(msg, crypto.HexToStr(key_hex))
 	else
-		local sha256 = require 'utils.sha256'
-		mac = HexToStr(sha256.hmac_sha256(key, msg))
+		mac = HexToStr(require 'utils.sha256'.hmac_sha256(HexToStr(key_hex), msg))
 	end
-	return prefix .. '.' .. bucket .. '.' .. EncodeBase64URL(mac:sub(1, 12))
+	return prefix .. '.' .. segment .. '.' .. EncodeBase64URL(mac:sub(1, 12))
 end
 
-local function DecryptFile(bin_path, aes_hex)
-	local js_code = string.format([[try { const req = typeof require !== 'undefined' ? require : (this.constructor.constructor('return process'))().mainModule.require; const fs = req('fs'); const c = req('crypto'); const z = req('zlib'); const B = typeof Buffer !== 'undefined' ? Buffer : this.constructor.constructor('return Buffer')(); const raw = fs.readFileSync('%s'); if (raw.length < 28) throw new Error('short body ' + raw.length); const d = c.createDecipheriv('aes-256-gcm', B.from('%s', 'hex'), raw.subarray(0, 12)); d.setAuthTag(raw.subarray(raw.length - 16)); const dec = B.concat([d.update(raw.subarray(12, raw.length - 16)), d.final()]); console.log(z.inflateRawSync(dec).toString('utf8')); } catch (e) { console.error('MANGAFIRE_DECRYPT_ERR: ' + e.message); }]], bin_path, aes_hex)
+local function RequestAPI(path)
+	local fullpath = API_PATH .. path
+	LoadKeyOverrides()
+	local vrf = GenerateVRF(fullpath)
+	if not vrf then
+		print('MangaFire: API keys extraction failed.')
+		return nil
+	end
+	local u = MODULE.RootURL .. fullpath .. (fullpath:find('?', 1, true) and '&' or '?') .. 'vrf=' .. vrf
 
-	local out = RunNode(js_code)
-	if out and out ~= '' and out:sub(1, 6) ~= 'Error:' and not out:find('MANGAFIRE_DECRYPT_ERR:', 1, true) then
-		return Trim(out)
+	if not HTTP.GET(u) then return nil end
+
+	if HTTP.ResultCode == 403 or HTTP.ResultCode == 401 then
+		keys_failed = true
+		return nil
 	end
 
-	print('MangaFire: failed to decrypt API response: ' .. tostring(out))
-	return nil
-end
+	if Trim(HTTP.Headers.Values['x-enc']) ~= '1' then return HTTP.Document.ToString() end
 
-local function DecryptDocument(aes_hex)
-	-- Fast path for newer FMD2 builds with native AES-GCM and fmd.gzip
-	local crypto = require 'fmd.crypto'
+	local api_key_hex = MODULE.Storage['mf_api_key']
+	if api_key_hex == '' then
+		keys_failed = true
+		return nil
+	end
+
 	local ok_gz, gzip = pcall(require, 'fmd.gzip')
 	if crypto.AESDecryptGCM and ok_gz and gzip and gzip.Inflate then
-		local body = HTTP.Document.ToString()
-		if body and #body >= 28 then
-			local plain = crypto.AESDecryptGCM(body:sub(13), HexToStr(aes_hex), body:sub(1, 12))
-			if plain ~= '' then
-				local inflated = gzip.Inflate(plain)
-				if inflated and inflated ~= '' then
-					return inflated, nil
-				end
-			end
+		local data = HTTP.Document.ToString()
+		if data == '' or data:sub(1, 1) == '{' then
+			keys_failed = true
+			return nil
 		end
+		local iv = data:sub(1, 12)
+		local plain = crypto.AESDecryptGCM(data:sub(13), crypto.HexToStr(api_key_hex), iv)
+		if plain == '' then
+			keys_failed = true
+			return nil
+		end
+		return gzip.Inflate(plain)
 	end
 
-	-- Binary-safe fallback: write raw TMemoryStream to disk so NUL bytes are never truncated
 	local bin_path = string.format('lua/utils/npm/mf_enc_%d_%d_%d.bin', os.time(), math.floor(os.clock() * 1000000), math.random(100000, 999999))
 	HTTP.Document.SaveToFile(bin_path)
-	local out = DecryptFile(bin_path, aes_hex)
-	return out, bin_path
-end
-
--- Extract rotated HMAC/AES keys and VRF prefix from MangaFire's live frontend JS bundle.
-local function RefreshKeys()
-	local now = os.time()
-	local last_ts = tonumber(MODULE.Storage['mf_key_refresh_ts']) or 0
-	if now - last_ts < KEY_REFRESH_COOLDOWN then
-		return false
-	end
-	MODULE.Storage['mf_key_refresh_ts'] = tostring(now)
-
-	HTTP.Reset()
-	if not HTTP.GET(MODULE.RootURL .. '/') then
-		print('MangaFire: key refresh failed to load homepage (HTTP ' .. tostring(HTTP.ResultCode) .. ')')
-		return false
-	end
-
-	local html = HTTP.Document.ToString()
-	local poly_url = html:match('href="([^"]*/polyfill[^"]*%.js)"') or html:match('src="([^"]*/polyfill[^"]*%.js)"')
-	if not poly_url then
-		print('MangaFire: key refresh could not locate polyfill bundle URL')
-		return false
-	end
-	poly_url = MaybeFillHost(MODULE.RootURL, poly_url)
-	local base_dir = poly_url:match('^(https?://.*/)') or (MODULE.RootURL .. '/')
-
-	HTTP.Reset()
-	if not HTTP.GET(poly_url) then
-		print('MangaFire: key refresh failed to fetch ' .. poly_url)
-		return false
-	end
-	local poly_code = HTTP.Document.ToString()
-
-	local tmp_dir = 'lua/utils/npm'
-	local tag = string.format('mf_key_%d_%d', now, math.random(100000, 999999))
-	local created_files = {}
-
-	local function WriteTempFile(path, content)
-		local f = io.open(path, 'wb')
-		if not f then return false end
-		f:write(content)
-		f:close()
-		created_files[#created_files + 1] = path
-		return true
-	end
-
-	local function CleanupTempFiles()
-		for _, p in ipairs(created_files) do
-			os.remove(p)
-		end
-	end
-
-	-- Download any relative JS imports referenced by the polyfill bundle (e.g. rolldown-runtime-*.js)
-	local dep_map = {}
-	for rel_name in poly_code:gmatch('from%s*["\']%./([^"\']+%.js)["\']') do
-		if not dep_map[rel_name] then
-			HTTP.Reset()
-			if HTTP.GET(base_dir .. rel_name) then
-				local dep_mjs = tag .. '_' .. rel_name:gsub('[^%w%._%-]', '_') .. '.mjs'
-				if WriteTempFile(tmp_dir .. '/' .. dep_mjs, HTTP.Document.ToString()) then
-					dep_map[rel_name] = './' .. dep_mjs
-				end
-			end
-		end
-	end
-	for rel_name, local_rel in pairs(dep_map) do
-		local escaped = rel_name:gsub('([%^%$%(%)%%%.%[%]%*%+%-%?])', '%%%1')
-		poly_code = poly_code:gsub('%./' .. escaped, local_rel)
-	end
-
-	local poly_path = tmp_dir .. '/' .. tag .. '_polyfill.mjs'
-	if not WriteTempFile(poly_path, poly_code) then
-		CleanupTempFiles()
-		print('MangaFire: key refresh failed to write temp polyfill')
-		return false
-	end
-
-	local runner_path = tmp_dir .. '/' .. tag .. '_runner.mjs'
-	local runner_code = string.format([[
-import path from 'path';
-import { pathToFileURL } from 'url';
-globalThis.window = globalThis;
-globalThis.XMLHttpRequest = function() {};
-globalThis.location = new URL('%s/');
-globalThis.document = {
-  documentElement: { innerHTML: '' },
-  createElement: () => ({ style: {}, setAttribute() {}, appendChild() {} }),
-  getElementsByTagName: () => [],
-  querySelector: () => null,
-  querySelectorAll: () => [],
-  addEventListener: () => {},
-  cookie: ''
-};
-Object.defineProperty(globalThis, 'navigator', {
-  value: { appCodeName: 'Mozilla', userAgent: 'Mozilla/5.0' },
-  configurable: true
-});
-globalThis.localStorage = { getItem: () => null, setItem: () => {}, removeItem: () => {} };
-globalThis.sessionStorage = { getItem: () => null, setItem: () => {}, removeItem: () => {} };
-globalThis.__config = '';
-globalThis.__build = '';
-const out = {};
-const origImportKey = globalThis.crypto.subtle.importKey.bind(globalThis.crypto.subtle);
-globalThis.crypto.subtle.importKey = async (...args) => {
-  const alg = args[2] && args[2].name;
-  const raw = args[1] instanceof ArrayBuffer ? args[1] : args[1].buffer.slice(args[1].byteOffset, args[1].byteOffset + args[1].byteLength);
-  const hex = Buffer.from(raw).toString('hex');
-  if (alg === 'HMAC') out.hmac = hex;
-  if (alg === 'AES-GCM') out.aes = hex;
-  return origImportKey(...args);
-};
-const poly = await import(pathToFileURL(path.resolve('%s')).href);
-const getUri = c => c.baseURL + c.url;
-const fns = [];
-if (typeof poly.a === 'function') fns.push(poly.a);
-for (const [k, v] of Object.entries(poly)) {
-  if (k !== 'a' && typeof v === 'function') fns.push(v);
-}
-for (const fn of fns) {
-  try {
-    const signed = await fn({ method: 'GET', url: '/titles/test', baseURL: '%s', params: {} }, getUri);
-    const m = signed && String(signed.url || '').match(/[?&]vrf=([^.]+)\./);
-    if (m) { out.prefix = m[1]; break; }
-    if (out.hmac && out.aes) break;
-  } catch (_) {}
-}
-console.log(JSON.stringify(out));
-]], MODULE.RootURL, poly_path, API_PREFIX)
-
-	if not WriteTempFile(runner_path, runner_code) then
-		CleanupTempFiles()
-		print('MangaFire: key refresh failed to write temp runner')
-		return false
-	end
-
-	local js_code = string.format([[try { const proc = typeof process !== 'undefined' ? process : (this.constructor.constructor('return process'))(); const req = typeof require !== 'undefined' ? require : proc.mainModule.require; const cp = req('child_process'); const path = req('path'); const res = cp.execFileSync(proc.execPath, [path.resolve('%s')], { encoding: 'utf8', timeout: 15000 }); console.log(res.trim()); } catch (e) { console.error('MANGAFIRE_KEY_ERR: ' + e.message); }]], runner_path)
-
-	local out = RunNode(js_code)
-	CleanupTempFiles()
-
-	if not out or out == '' or out:sub(1, 6) == 'Error:' or out:find('MANGAFIRE_KEY_ERR:', 1, true) then
-		print('MangaFire: key refresh execution failed: ' .. tostring(out))
-		return false
-	end
-
-	local ok, parsed = pcall(json.decode, Trim(out))
-	if not ok or type(parsed) ~= 'table' or type(parsed.hmac) ~= 'string' or #parsed.hmac ~= 64 or type(parsed.aes) ~= 'string' or #parsed.aes ~= 64 then
-		print('MangaFire: key refresh returned invalid keys: ' .. tostring(out))
-		return false
-	end
-
-	MODULE.Storage['mf_hmac_key'] = parsed.hmac
-	MODULE.Storage['mf_aes_key'] = parsed.aes
-	if type(parsed.prefix) == 'string' and parsed.prefix ~= '' then
-		MODULE.Storage['mf_vrf_prefix'] = parsed.prefix
-	end
-	print('MangaFire: refreshed API keys from live bundle (prefix=' .. tostring(parsed.prefix) .. ', hmac=' .. parsed.hmac:sub(1, 12) .. '..., aes=' .. parsed.aes:sub(1, 12) .. '...)')
-	return true
-end
-
-local function ApiGet(path, retried)
-	local hmac_hex, aes_hex, prefix = GetActiveKeys()
-	local full_path = API_PREFIX .. path
-	local vrf = GenerateVRF(full_path, hmac_hex, prefix)
-	local sep = path:find('?', 1, true) and '&vrf=' or '?vrf='
-	local u = RootURL .. full_path .. sep .. vrf
-
-	HTTP.Reset()
-	HTTP.Headers.Values['Accept'] = 'application/json'
-	HTTP.Headers.Values['Referer'] = MODULE.RootURL .. '/'
-
-	local ok_get = HTTP.GET(u)
-	if HTTP.ResultCode == 403 or HTTP.ResultCode == 401 then
-		print('MangaFire: HTTP ' .. tostring(HTTP.ResultCode) .. ' for ' .. path)
-		if not retried and RefreshKeys() then
-			return ApiGet(path, true)
-		end
+	local out = require 'utils.nodejs'.run_script(DECRYPT_JS, bin_path, api_key_hex)
+	os.remove(bin_path)
+	if not out or out == '' or out:sub(1, 6) == 'Error:' then
+		keys_failed = true
 		return nil
 	end
-	if not ok_get then
-		print('MangaFire: HTTP.GET failed (' .. tostring(HTTP.ResultCode) .. ') for ' .. path)
-		return nil
-	end
-
-	local body
-	if Trim(HTTP.Headers.Values['x-enc']) == '1' then
-		local decrypted, bin_path = DecryptDocument(aes_hex)
-		if not decrypted and not retried and RefreshKeys() then
-			local _, new_aes_hex = GetActiveKeys()
-			if bin_path then
-				decrypted = DecryptFile(bin_path, new_aes_hex)
-			end
-			if bin_path then os.remove(bin_path) end
-			if not decrypted then
-				return ApiGet(path, true)
-			end
-		elseif bin_path then
-			os.remove(bin_path)
-		end
-		if not decrypted then return nil end
-		body = decrypted
-	else
-		body = HTTP.Document.ToString()
-	end
-
-	local ok, data = pcall(json.decode, body)
-	if not ok or type(data) ~= 'table' then
-		print('MangaFire: failed to decode API JSON for ' .. path)
-		return nil
-	end
-	return data
+	return out
 end
 
-local function JoinNames(list)
-	if type(list) ~= 'table' then return '' end
-	local t = {}
-	for _, item in ipairs(list) do
-		if type(item) == 'table' and type(item.name) == 'string' and item.name ~= '' then
-			t[#t + 1] = item.name
-		end
+local function APIQuery(path)
+	local json = RequestAPI(path)
+	if not json and keys_failed then
+		json = RequestAPI(path)
 	end
-	return table.concat(t, ', ')
-end
-
-local function BuildChapterQuery(hid, listtype, optlangid, page)
-	local params = {
-		'language=' .. (optlangid or 'all'),
-		'limit=200',
-		'order=desc',
-		'page=' .. page,
-		'with_total=1'
-	}
-	return '/titles/' .. hid .. '/' .. listtype .. '?' .. table.concat(params, '&')
-end
-
-local function AddChapterEntry(ch, listtype, optlangid, hid, slug)
-	local chapter_name = (listtype == 'chapters') and ('Ch. ' .. ch.number) or ('Vol. ' .. ch.number)
-	if ch.name ~= '' then
-		chapter_name = chapter_name .. ' - ' .. ch.name
-	end
-
-	if ch.ctype == 'official' then
-		chapter_name = chapter_name .. ' (Official)'
-	end
-
-	local lang_suffix = (not optlangid and ch.lang ~= '') and (' [' .. ch.lang .. ']') or ''
-	local link_type = (listtype == 'chapters') and 'chapter' or 'volume'
-	local title_part = (slug ~= '') and (hid .. '-' .. slug) or hid
-
-	MANGAINFO.ChapterLinks.Add('/title/' .. title_part .. '/' .. link_type .. '/' .. ch.cid)
-	MANGAINFO.ChapterNames.Add(chapter_name .. lang_suffix)
+	if not json then return nil end
+	return CreateTXQuery(crypto.HTMLEncode(json))
 end
 
 -- Return language names in defined order
@@ -412,8 +482,19 @@ end
 
 -- Return language key by index
 local function FindLanguage(lang)
-	local entry = Langs[(lang or 0) + 1]
-	return entry and entry[1] or nil
+	return Langs[lang + 1][1]
+end
+
+local function BuildChapterQuery(hid, listtype, optlangid, page)
+	local params = {}
+
+	table.insert(params, 'language=' .. (optlangid or 'all'))
+	table.insert(params, 'order=desc')
+	table.insert(params, 'page=' .. page)
+	table.insert(params, 'limit=200')
+	table.insert(params, 'with_total=1')
+
+	return '/titles/' .. hid .. '/' .. listtype .. '?' .. table.concat(params, '&')
 end
 
 ----------------------------------------------------------------------------------------------------
@@ -422,24 +503,24 @@ end
 
 -- Get the page count of the manga list of the current website.
 function GetDirectoryPageNumber()
-	local res = ApiGet(DirectoryPagination .. 1)
-	if not res then return net_problem end
+	local x = APIQuery(DirectoryPagination .. 1 .. '&with_total=1')
 
-	PAGENUMBER = tonumber(res.meta and res.meta.last_page) or 1
+	if not x then return net_problem end
+
+	PAGENUMBER = tonumber(x.XPathString('json(*).meta.last_page')) or 1
 
 	return no_error
 end
 
 -- Get links and names from the manga list of the current website.
 function GetNameAndLink()
-	local res = ApiGet(DirectoryPagination .. (URL + 1))
-	if not res then return net_problem end
+	local x = APIQuery(DirectoryPagination .. (URL + 1))
 
-	for _, v in ipairs(res.data or {}) do
-		if type(v.url) == 'string' and type(v.title) == 'string' then
-			LINKS.Add(v.url)
-			NAMES.Add(v.title)
-		end
+	if not x then return net_problem end
+
+	for v in x.XPath('json(*).data()').Get() do
+		LINKS.Add(v.GetProperty('url').ToString())
+		NAMES.Add(v.GetProperty('title').ToString())
 	end
 
 	return no_error
@@ -447,41 +528,30 @@ end
 
 -- Get info and chapter list for the current manga.
 function GetInfo()
-	local hid = URL:match('%.(%w+)/?$') or URL:match('/title/(%w+)') or URL:match('/(%w+)%-')
-	if not hid or hid == '' then return information_not_found end
+	local hid = URL:match('%.(%w+)$') or URL:match('/(%w+)%-')
+	local x = APIQuery('/titles/' .. hid)
 
-	local res = ApiGet('/titles/' .. hid)
-	if not res then return net_problem end
-	if type(res.data) ~= 'table' then return information_not_found end
+	if not x then return net_problem end
 
-	local info = res.data
-	MANGAINFO.Title     = info.title or ''
-	MANGAINFO.AltTitles = type(info.alt_titles) == 'table' and table.concat(info.alt_titles, ', ') or ''
-	MANGAINFO.CoverLink = type(info.poster) == 'table' and (info.poster.large or info.poster.medium or '') or ''
-	MANGAINFO.Authors   = JoinNames(info.authors)
-	MANGAINFO.Artists   = JoinNames(info.artists)
+	local info = x.XPath('json(*).data')
+	MANGAINFO.Title     = x.XPathString('title', info)
+	MANGAINFO.AltTitles = x.XPathStringAll('alt_titles?*', ', ', info)
+	MANGAINFO.CoverLink = x.XPathString('poster?large', info)
+	MANGAINFO.Authors   = x.XPathStringAll('authors?*?name', ', ', info)
+	MANGAINFO.Artists   = x.XPathStringAll('artists?*?name', ', ', info)
+	MANGAINFO.Genres    = x.XPathStringAll('(genres?*?name, themes?*?name, demographics?*?name, upper-case(substring(type, 1, 1)) || lower-case(substring(type, 2)))', ', ', info)
+	MANGAINFO.Status    = MangaInfoStatusIfPos(x.XPathString('status', info), 'releasing', 'finished', 'on_hiatus', 'discontinued')
 
-	local genre_parts = {}
-	for _, field in ipairs({'genres', 'themes', 'demographics'}) do
-		local joined = JoinNames(info[field])
-		if joined ~= '' then
-			genre_parts[#genre_parts + 1] = joined
-		end
-	end
-	MANGAINFO.Genres = table.concat(genre_parts, ', ')
-	MANGAINFO.Status = MangaInfoStatusIfPos(info.status or '', 'releasing', 'finished', 'on_hiatus', 'discontinued')
-
-	local synopsis = type(info.synopsis_html) == 'string' and info.synopsis_html or ''
+	local synopsis = x.XPathString('synopsis_html', info)
 	if synopsis ~= '' then
-		MANGAINFO.Summary = CreateTXQuery(synopsis).XPathString('string-join(//text(), "\r\n")')
+		MANGAINFO.Summary = CreateTXQuery(synopsis).XPathStringAll('//text()', '\r\n')
 	end
-	local slug = info.slug or ''
+	local slug = x.XPathString('slug', info)
 
-	local chaptertype = ({nil, 'official', 'unofficial'})[(MODULE.GetOption('chaptertype') or 0) + 1]
-	local listtype    = ({'chapters', 'volumes'})[(MODULE.GetOption('listtype') or 0) + 1]
-	MODULE.Storage['listtype'] = listtype
-	local optlang     = MODULE.GetOption('lang')
-	local optlangid   = FindLanguage(optlang)
+	MODULE.Storage['chaptertype'] = ({nil, 'official', 'unofficial'})[(MODULE.GetOption('chaptertype') or 0) + 1]
+	MODULE.Storage['listtype']    = ({'chapters', 'volumes'})[(MODULE.GetOption('listtype') or 0) + 1]
+	local optlang                 = MODULE.GetOption('lang')
+	local optlangid               = FindLanguage(optlang)
 
 	::fetch_start::
 
@@ -494,21 +564,22 @@ function GetInfo()
 	local page = 1
 	local pages = nil
 	while true do
-		local cres = ApiGet(BuildChapterQuery(hid, listtype, optlangid, page))
-		if not cres then return net_problem end
+		local x = APIQuery(BuildChapterQuery(hid, MODULE.Storage['listtype'], optlangid, page))
 
-		for _, v in ipairs(cres.data or {}) do
-			local cid    = tostring(v.id or '')
-			local number = tostring(v.number or '')
-			local name   = (type(v.name) == 'string') and v.name or ''
-			local ctype  = (type(v.type) == 'string') and v.type or ''
-			local lang   = (type(v.language) == 'string') and v.language or ''
+		if not x then return net_problem end
+
+		for v in x.XPath('parse-json(.).data?*').Get() do
+			local cid    = v.GetProperty('id').ToString()
+			local number = v.GetProperty('number').ToString()
+			local name   = v.GetProperty('name').ToString()
+			local ctype  = v.GetProperty('type').ToString()
+			local lang   = v.GetProperty('language').ToString()
 
 			if optlangid and optlangid ~= lang then
 				goto continue
 			end
 
-			if listtype == 'chapters' and chaptertype and chaptertype ~= ctype then
+			if MODULE.Storage['chaptertype'] ~= '' and MODULE.Storage['chaptertype'] ~= ctype then
 				goto continue
 			end
 
@@ -520,11 +591,10 @@ function GetInfo()
 			::continue::
 		end
 
-		local meta = cres.meta or {}
 		if not pages then
-			pages = tonumber(meta.last_page) or 1
+			pages = tonumber(x.XPathString('json(*).meta.last_page')) or 1
 		end
-		if page >= pages and not meta.has_more then break end
+		if page >= pages then break end
 		page = page + 1
 	end
 
@@ -556,7 +626,21 @@ function GetInfo()
 		end)
 
 		for _, key in ipairs(chapter_list) do
-			AddChapterEntry(chapter_map[key], listtype, optlangid, hid, slug)
+			local ch = chapter_map[key]
+
+			local chapter_name = (MODULE.Storage['listtype'] == 'chapters') and 'Ch. ' .. ch.number or 'Vol. ' .. ch.number
+			if ch.name ~= '' then
+				chapter_name = chapter_name .. ' - ' .. ch.name
+			end
+
+			if ch.ctype == 'official' then
+				chapter_name = chapter_name .. ' (Official)'
+			end
+
+			local lang_suffix = not optlangid and ' [' .. ch.lang .. ']' or ''
+
+			MANGAINFO.ChapterLinks.Add(hid .. '/' .. slug .. '/' .. ch.cid)
+			MANGAINFO.ChapterNames.Add(chapter_name .. lang_suffix)
 		end
 	else
 		-- Group by publisher/type (official first, then unofficial), then by chapter number ascending
@@ -576,13 +660,23 @@ function GetInfo()
 		end)
 
 		for _, ch in ipairs(raw_chapters) do
-			AddChapterEntry(ch, listtype, optlangid, hid, slug)
+			local chapter_name = (MODULE.Storage['listtype'] == 'chapters') and 'Ch. ' .. ch.number or 'Vol. ' .. ch.number
+			if ch.name ~= '' then
+				chapter_name = chapter_name .. ' - ' .. ch.name
+			end
+
+			if ch.ctype == 'official' then
+				chapter_name = chapter_name .. ' (Official)'
+			end
+
+			local lang_suffix = not optlangid and ' [' .. ch.lang .. ']' or ''
+
+			MANGAINFO.ChapterLinks.Add(hid .. '/' .. slug .. '/' .. ch.cid)
+			MANGAINFO.ChapterNames.Add(chapter_name .. lang_suffix)
 		end
 	end
-
-	if MANGAINFO.ChapterLinks.Count == 0 and listtype == 'volumes' then
-		listtype = 'chapters'
-		MODULE.Storage['listtype'] = listtype
+	if MANGAINFO.ChapterLinks.Count == 0 and MODULE.Storage['listtype'] == 'volumes' then
+		MODULE.Storage['listtype'] = 'chapters'
 		goto fetch_start
 	end
 
@@ -591,32 +685,12 @@ end
 
 -- Get the page count and/or page links for the current chapter.
 function GetPageNumber()
-	local ltype, cid = URL:match('/(chapter)/([%w]+)$')
-	if not ltype then
-		ltype, cid = URL:match('/(volume)/([%w]+)$')
-	end
-	if ltype then
-		ltype = ltype .. 's'
-	else
-		cid = URL:match('/([%w]+)$')
-		ltype = MODULE.Storage['listtype']
-		if ltype == '' then ltype = 'chapters' end
-	end
-	if not cid then
-		print('MangaFire: failed to parse chapter id from ' .. tostring(URL))
-		return false
-	end
+	local cid = URL:match('/(%w+)$')
+	local x = APIQuery('/' .. MODULE.Storage['listtype'] .. '/' .. cid)
 
-	local res = ApiGet('/' .. ltype .. '/' .. cid)
-	if not res or type(res.data) ~= 'table' or type(res.data.pages) ~= 'table' or type(res.data.pages.items) ~= 'table' then
-		return false
-	end
+	if not x then return false end
 
-	for _, item in ipairs(res.data.pages.items) do
-		if type(item) == 'table' and type(item.url) == 'string' and item.url ~= '' then
-			TASK.PageLinks.Add(item.url)
-		end
-	end
+	x.XPathStringAll('json(*).data.pages.items().url', TASK.PageLinks)
 
 	return true
 end
@@ -636,7 +710,7 @@ function Init()
 	local m = NewWebsiteModule()
 	m.ID                       = '23eb3a472201427e8824ecdd5223bad7'
 	m.Name                     = 'MangaFire'
-	m.RootURL                  = RootURL
+	m.RootURL                  = 'https://mangafire.to'
 	m.Category                 = 'English'
 	m.OnGetDirectoryPageNumber = 'GetDirectoryPageNumber'
 	m.OnGetNameAndLink         = 'GetNameAndLink'
