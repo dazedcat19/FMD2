@@ -1,5 +1,5 @@
 ----------------------------------------------------------------------------------------------------
--- Module Initialization
+-- Template Initialization
 ----------------------------------------------------------------------------------------------------
 
 local _M = {}
@@ -30,13 +30,15 @@ end
 
 -- Set the required http headers for making a request.
 local function SetRequestHeaders(token)
+	HTTP.Reset()
 	HTTP.Headers.Values['X-Mhub-Access'] = token
+	HTTP.Headers.Values['Origin'] = MODULE.RootURL
 	HTTP.Cookies.Values['mhub_access'] = token
 	HTTP.MimeType = 'application/json'
 end
 
 -- Decode the encrypted chapter pages field.
-local function DecryptPages(enc, key)
+local function DecryptPages(enc, crypto_resp)
 	if enc:sub(1, 7) ~= 'enc:v1:' then
 		return enc
 	end
@@ -44,6 +46,14 @@ local function DecryptPages(enc, key)
 	for v in enc:gmatch('[^:]+') do
 		parts[#parts + 1] = v
 	end
+	local key
+	if crypto_resp.keys then
+		key = crypto_resp.keys[parts[3]]
+	elseif crypto_resp.key then
+		key = crypto_resp.key
+	end
+	if not key then return enc end
+
 	local crypto = require 'fmd.crypto'
 	if crypto.AESDecryptGCM and crypto.DecodeBase64URL then
 		local iv = crypto.DecodeBase64URL(parts[4])
@@ -109,8 +119,15 @@ function _M.GetInfo()
 	if not HTTP.POST(MODULE.RootURL .. API_URL, s) then return net_problem end
 
 	local ok, x = pcall(json.decode, HTTP.Document.ToString())
-	if not ok then return net_problem end
+	if not ok then
+		MANGAINFO.Title = 'Error: Failed to parse manga info response'
+		return no_error
+	end
 	if x.errors then MANGAINFO.Title = 'Error: ' .. x.errors[1].message return no_error end
+	if not x.data or not x.data.manga then
+		MANGAINFO.Title = 'Error: Empty manga info response'
+		return no_error
+	end
 	MANGAINFO.Title     = x.data.manga.title
 	MANGAINFO.AltTitles = x.data.manga.alternativeTitle
 	MANGAINFO.CoverLink = 'https://thumb.mghcdn.com/' .. x.data.manga.image
@@ -138,26 +155,13 @@ end
 function _M.GetPageNumber()
 	local slug, chapter = URL:match('([^/]+)/chapter%-([%d.]+)$')
 	if not slug or not chapter then
-		print('MangaHub: failed to parse slug and chapter from ' .. tostring(URL))
+		print('MangaHub: Failed to parse slug and chapter from ' .. URL)
 		return false
 	end
 	local token = RandomHex()
 
-	HTTP.Reset()
-	SetRequestHeaders(token)
-
-	if not HTTP.GET(MODULE.RootURL .. CRYPTO_URL) then return false end
-
-	local ok, crypto = pcall(json.decode, HTTP.Document.ToString())
-	if not ok then return false end
-	if not crypto or not crypto.key then
-		print('MangaHub: could not obtain chapter crypto key')
-		return false
-	end
-
 	local s = '{"query":"{chapter(x:' .. source .. ',slug:\\"' .. slug .. '\\",number:' .. chapter .. '){pages}}"}'
 
-	HTTP.Reset()
 	SetRequestHeaders(token)
 
 	if not HTTP.POST(MODULE.RootURL .. API_URL, s) then return false end
@@ -168,11 +172,31 @@ function _M.GetPageNumber()
 		print('Error: ' .. x.errors[1].message)
 		return false
 	end
+	if not x.data or not x.data.chapter then
+		print('MangaHub: Chapter data missing for ' .. URL)
+		return false
+	end
 
-	local plain = DecryptPages(x.data.chapter.pages, crypto.key)
+	local plain = x.data.chapter.pages
+
+	if plain:sub(1, 7) == 'enc:v1:' then
+		SetRequestHeaders(token)
+
+		if not HTTP.GET(MODULE.RootURL .. CRYPTO_URL) then return false end
+
+		local ok_c, crypto = pcall(json.decode, HTTP.Document.ToString())
+		if not ok_c then return false end
+		if not crypto or (not crypto.key and not crypto.keys) then
+			print('MangaHub: Could not obtain chapter crypto key')
+			return false
+		end
+
+		plain = DecryptPages(plain, crypto)
+	end
+
 	local ok_j, w = pcall(json.decode, plain)
 	if not ok_j or not w or not w.p or not w.i then
-		print('MangaHub: failed to decode decrypted chapter pages')
+		print('MangaHub: Failed to decode chapter pages')
 		return false
 	end
 	local p = w.p
@@ -184,7 +208,7 @@ function _M.GetPageNumber()
 end
 
 ----------------------------------------------------------------------------------------------------
--- Module After-Initialization
+-- Template After-Initialization
 ----------------------------------------------------------------------------------------------------
 
 return _M
