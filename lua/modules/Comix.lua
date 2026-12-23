@@ -47,7 +47,7 @@ local function GetMangaListFetchScript(page, is_headless)
 				clearInterval(poll);
 				resolve(data);
 			};
-			const maxWait = isHeadless ? 3500 : 45000;
+			const maxWait = isHeadless ? 10000 : 45000;
 			watchdog = setTimeout(() => finish({ error: 'Timed out waiting for browse data' }), maxWait);
 			const isMangaItems = (items) => items.length > 0 && items.every((item) => item &&
 				typeof item.title === 'string' &&
@@ -305,7 +305,7 @@ local function GetPageFetchScript(is_headless)
 				clearInterval(poll);
 				resolve(data);
 			};
-			const maxWait = isHeadless ? 3500 : 60000;
+			const maxWait = isHeadless ? 10000 : 60000;
 			watchdog = setTimeout(() => finish({ error: 'Timed out waiting for chapter pages' }), maxWait);
 			const poll = setInterval(() => {
 				if (isHeadless) {
@@ -405,6 +405,7 @@ local function RunBrowserScript(url, script_generator)
 	})
 
 	if IsTimedOut(output) and headless_first then
+		print('Comix: headless attempt timed out/challenged (' .. tostring(output):gsub('[\r\n]+', ' ') .. '), retrying with visible browser...')
 		MODULE.Storage[flag_key] = '1'
 		local visible_js_code = type(script_generator) == 'function' and script_generator(false) or script_generator
 		output = nodejs.run_html_load_with_js(url, visible_js_code, {
