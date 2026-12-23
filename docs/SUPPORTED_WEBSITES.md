@@ -148,7 +148,6 @@
 | Love4u | [![https://love4u.net](https://img.shields.io/website?url=https://love4u.net%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://love4u.net)](https://love4u.net) | Broken | 21.11.2025 | - |
 | Lua Comic | [![https://luacomic.org](https://img.shields.io/website?url=https://luacomic.org%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://luacomic.org)](https://luacomic.org) | OK | 09.11.2026 | Paid chapters are hidden by default |
 | Luna Toons | [![https://lunatoons.net](https://img.shields.io/website?url=https://lunatoons.net%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://lunatoons.net)](https://lunatoons.net) | OK | 12.12.2026 | - |
-| Lunar Manga | [![https://lunaranime.ru](https://img.shields.io/website?url=https://lunaranime.ru%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://lunaranime.ru)](https://lunaranime.ru) | Broken | 12.11.2026 | Users need to solve captcha first by visiting the site on browser |
 | Luscious | [![https://www.luscious.net](https://img.shields.io/website?url=https://www.luscious.net%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://www.luscious.net)](https://www.luscious.net) | Broken | 02.11.2026 | - |
 | Luvyaa | [![https://luvyaa.org](https://img.shields.io/website?url=https://luvyaa.org%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://luvyaa.org)](https://luvyaa.org) | Broken | 07.11.2026 | https://v5.luvyaa.co |
 | LxHentai | [![https://lxmanga.info](https://img.shields.io/website?url=https://lxmanga.info%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://lxmanga.info)](https://lxmanga.info) | Broken | 18.01.2025 | https://lxmanga.top |
@@ -287,13 +286,6 @@
 | NicoManga | [![https://nicomanga.com](https://img.shields.io/website?url=https://nicomanga.com%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://nicomanga.com)](https://nicomanga.com) | OK | 24.11.2026 | - |
 | NihonKuni | [![https://nihonkuni.com](https://img.shields.io/website?url=https://nihonkuni.com%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://nihonkuni.com)](https://nihonkuni.com) | Broken | 29.10.2025 | - |
 | Niji Translations | [![https://niji-translations.com](https://img.shields.io/website?url=https://niji-translations.com%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://niji-translations.com)](https://niji-translations.com) | OK | 07.11.2026 | - |
-| NineManga | [![https://www.ninemanga.com](https://img.shields.io/website?url=https://www.ninemanga.com%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://www.ninemanga.com)](https://www.ninemanga.com) | OK | 09.11.2026 | - |
-| NineMangaBR | [![https://br.ninemanga.com](https://img.shields.io/website?url=https://br.ninemanga.com%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://br.ninemanga.com)](https://br.ninemanga.com) | OK | 09.11.2026 | - |
-| NineMangaDE | [![https://de.ninemanga.com](https://img.shields.io/website?url=https://de.ninemanga.com%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://de.ninemanga.com)](https://de.ninemanga.com) | OK | 09.11.2026 | - |
-| NineMangaES | [![https://es.ninemanga.com](https://img.shields.io/website?url=https://es.ninemanga.com%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://es.ninemanga.com)](https://es.ninemanga.com) | OK | 09.11.2026 | - |
-| NineMangaFR | [![https://br.ninemanga.com](https://img.shields.io/website?url=https://fr.ninemanga.com%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://fr.ninemanga.com)](https://fr.ninemanga.com) | OK | 09.11.2026 | - |
-| NineMangaIT | [![https://it.ninemanga.com](https://img.shields.io/website?url=https://it.ninemanga.com%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://it.ninemanga.com)](https://it.ninemanga.com) | OK | 09.11.2026 | - |
-| NineMangaRU | [![https://ru.ninemanga.com](https://img.shields.io/website?url=https://ru.ninemanga.com%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://ru.ninemanga.com)](https://ru.ninemanga.com) | OK | 09.11.2026 | - |
 | Nora no Fansub | [![https://www.noranofansub.com](https://img.shields.io/website?url=https://www.noranofansub.com%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://www.noranofansub.com)](https://www.noranofansub.com) | OK | 09.11.2026 | - |
 | NovelCoolBR | [![https://br.novelcool.com](https://img.shields.io/website?url=https://br.novelcool.com%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://br.novelcool.com)](https://br.novelcool.com) | OK | 30.09.2026 | - |
 | NovelCoolDE | [![https://de.novelcool.com](https://img.shields.io/website?url=https://de.novelcool.com%2F&up_message=%E2%9C%93&down_message=%E2%9A%A0&label=https://de.novelcool.com)](https://de.novelcool.com) | OK | 30.09.2026 | - |
@@ -585,6 +577,7 @@
 | ~Like Manga~ | ~https://likemanga.ink~ | Removed | 24.11.2026 | Redirected to Mgread |
 | ~LSComic~ | ~https://lscomic.com~ | Removed | 03.11.2026 | - |
 | ~LuminousScans~ | ~https://luminousscans.net~ | Removed | 03.11.2026 | - |
+| ~Lunar Manga~ | ~https://lunaranime.ru~ | Removed | 23.12.2026 | - |
 | ~LunarScans~ | ~https://lunarscan.org~ | Removed | 03.11.2026 | - |
 | ~LynxScans~ | ~https://lynxscans.com~ | Removed | 03.04.2025 | - |
 | ~Manamoa~ | ~https://manamoa.net~ | Removed | 03.11.2026 | - |
@@ -751,6 +744,13 @@
 | ~NightComic~ | ~https://nightcomic.com~ | Removed | 03.11.2026 | - |
 | ~Nightow~ | ~http://nightow.net~ | Removed | 06.08.2025 | - |
 | ~NightScans~ | ~https://nightscans.net~ | Removed | 04.09.2026 | Redirected to Qi Manhwa |
+| ~NineManga~ | ~https://www.ninemanga.com~ | Removed | 23.12.2026 | - |
+| ~NineMangaBR~ | ~https://br.ninemanga.com~ | Removed | 23.12.2026 | - |
+| ~NineMangaDE~ | ~https://de.ninemanga.com~ | Removed | 23.12.2026 | - |
+| ~NineMangaES~ | ~https://es.ninemanga.com~ | Removed | 23.12.2026 | - |
+| ~NineMangaFR~ | ~https://fr.ninemanga.com~ | Removed | 23.12.2026 | - |
+| ~NineMangaIT~ | ~https://it.ninemanga.com~ | Removed | 23.12.2026 | - |
+| ~NineMangaRU~ | ~https://ru.ninemanga.com~ | Removed | 23.12.2026 | - |
 | ~NinjaScans~ | ~https://ninjascans.com~ | Removed | 03.08.2025 | - |
 | ~NovelFrance~ | ~http://novel-france.fr~ | Removed | 03.08.2025 | - |
 | ~NovelMic~ | ~https://novelmic.com~ | Removed | 07.11.2026 | - |
