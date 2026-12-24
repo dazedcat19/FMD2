@@ -832,7 +832,6 @@ msgid "Type to filter modules..."
 msgstr ""
 
 #: tformcheckmodules.tbwebsitesselectall.caption
-#, fuzzy
 msgctxt "tformcheckmodules.tbwebsitesselectall.caption"
 msgid "Select All"
 msgstr "全选"
@@ -843,6 +842,32 @@ msgstr ""
 
 #: tformcheckmodules.tbwebsitesselectnone.caption
 msgid "Select None"
+msgstr ""
+
+#: tformcheckmodules.vtmodules.header.columns[1].text
+msgid "Module Name"
+msgstr ""
+
+#: tformcheckmodules.vtmodules.header.columns[2].text
+msgctxt "tformcheckmodules.vtmodules.header.columns[2].text"
+msgid "Filename"
+msgstr ""
+
+#: tformcheckmodules.vtmodules.header.columns[3].text
+msgid "CheckSite"
+msgstr ""
+
+#: tformcheckmodules.vtmodules.header.columns[4].text
+msgid "CheckChapter"
+msgstr ""
+
+#: tformcheckmodules.vtmodules.header.columns[5].text
+msgctxt "tformcheckmodules.vtmodules.header.columns[5].text"
+msgid "Status"
+msgstr "状态"
+
+#: tformcheckmodules.vtmodules.header.columns[6].text
+msgid "Details"
 msgstr ""
 
 #: tformdroptarget.miaddtofavorites.caption
@@ -943,6 +968,7 @@ msgid "Show update warning"
 msgstr "显示更新警告"
 
 #: tluamodulesupdaterform.vtluamodulesrepos.header.columns[0].text
+msgctxt "tluamodulesupdaterform.vtluamodulesrepos.header.columns[0].text"
 msgid "Filename"
 msgstr "文件名"
 
@@ -1808,7 +1834,6 @@ msgid "Title"
 msgstr "标题"
 
 #: tmainform.lbimageconversionhint.caption
-#, fuzzy
 msgctxt "tmainform.lbimageconversionhint.caption"
 msgid "[?]"
 msgstr "[?]"
@@ -1819,7 +1844,6 @@ msgid "Image Compression type"
 msgstr ""
 
 #: tmainform.lbimagemagickhint.caption
-#, fuzzy
 msgctxt "tmainform.lbimagemagickhint.caption"
 msgid "[?]"
 msgstr "[?]"
