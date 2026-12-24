@@ -49,6 +49,7 @@ Reference for writing and maintaining Lua website modules for Free Manga Downloa
         - [HTTP Methods](#http-methods)
         - [HTTP.Document (TMemoryStream)](#httpdocument-tmemorystream)
         - [HTTP.Reset() and Header Lifecycle](#httpreset-and-header-lifecycle)
+        - [Reading and Writing Header Values](#reading-and-writing-header-values)
         - [Cookie Storage and Persistence](#cookie-storage-and-persistence)
     - [MANGAINFO Object (TMangaInfo)](#mangainfo-object-tmangainfo)
         - [MANGAINFO Properties](#mangainfo-properties)
@@ -60,6 +61,7 @@ Reference for writing and maintaining Lua website modules for Free Manga Downloa
         - [UPDATELIST Properties](#updatelist-properties)
         - [UPDATELIST Methods](#updatelist-methods)
     - [Storage and Persistence](#storage-and-persistence)
+        - [Module-Level Variables and the Lua State](#module-level-variables-and-the-lua-state)
 - [7. Parsing and Helper Functions](#7-parsing-and-helper-functions)
     - [TXQuery (XML/HTML/JSON Parser)](#txquery-xmlhtmljson-parser)
     - [Utility Functions](#utility-functions)
@@ -900,7 +902,8 @@ function GetPageNumber()
 
     -- rejection signal 3: a field the normal response always carries (here
     -- `rv`) is missing — XPathString returns '' for a missing key and the
-    -- string 'null' for an explicit JSON null
+    -- string 'null' for an explicit JSON null (parsing with parse-json(.)
+    -- instead of json(*) also returns '' for null — see “Reading JSON”)
     local rv = x.XPathString('json(*).rv')
     if rv == '' or rv == 'null' then return false end
 
@@ -1062,10 +1065,10 @@ end
 | `HTTP.MimeType` | String | Request content type |
 | `HTTP.UserAgent` | String | User agent string |
 | `HTTP.RetryCount` | Integer | Number of retry attempts |
-| `HTTP.Headers` | TStrings | Request headers (same object kind as `LINKS` — full API in [fmd.strings](#fmdstrings)) |
+| `HTTP.Headers` | TStrings | Request headers (same object kind as `LINKS` — full API in [fmd.strings](#fmdstrings); leading space on read, no space on write — see [Reading and Writing Header Values](#reading-and-writing-header-values)) |
 | `HTTP.Cookies` | TStrings | Cookies (same object kind as `LINKS` — full API in [fmd.strings](#fmdstrings)) |
 | `HTTP.EnabledCookies` | Boolean | Enable cookie handling |
-| `HTTP.FollowRedirection` | Boolean | Automatically follow 301/302/303/307 redirects (default `true`). Set to `false` before a request to receive the raw 3xx response and inspect `HTTP.Headers.Values['Location']` yourself |
+| `HTTP.FollowRedirection` | Boolean | Automatically follow 301/302/303/307 redirects (default `true`). Set to `false` before a request to receive the raw 3xx response and inspect `HTTP.Headers.Values['Location']` yourself (wrap the read in `Trim()` — see [Reading and Writing Header Values](#reading-and-writing-header-values)) |
 | `HTTP.MaxRedirect` | Integer | Maximum number of redirects followed per request while `HTTP.FollowRedirection` is `true` (default `5`) |
 | `HTTP.AllowServerErrorResponse` | Boolean | When `false` (default), a 5xx response is treated as a failure and the request is retried; set to `true` to receive 5xx bodies as-is |
 | `HTTP.Compress` | Boolean | When `true` (default), `Reset()`/`ResetBasic()` add `Accept-Encoding: gzip, deflate, br, zstd` and compressed responses are auto-decompressed |
@@ -1149,7 +1152,8 @@ end
 >   HTTP.MimeType = 'application/...'; HTTP.Request('POST', url)`.
 > - `HTTP.Document` is a `TStream`, so it can be fed directly to
 >   [fmd.imagepuzzle](#fmdimagepuzzle) — in-place descrambling works:
->   `puzzle.DeScramble(HTTP.Document, HTTP.Document)`.
+>   `puzzle.DeScramble(HTTP.Document, HTTP.Document)` — and to
+>   [fmd.imagepatch](#fmdimagepatch) in the same way.
 
 #### HTTP.Reset() and Header Lifecycle
 
@@ -1237,6 +1241,53 @@ socket (a fresh connection is made on the next request). The module's shared
 cookie storage is **not** touched — stored cookies are re-applied
 automatically when the next request is made, so a logged-in session survives
 a `Reset()`. Which properties survive a reset is listed in the note under [HTTP Methods](#http-methods).
+
+#### Reading and Writing Header Values
+
+`HTTP.Headers` is a `TStrings` holding **raw header lines** in `Name: Value`
+form (the host sets its name/value separator to `:`), and
+`HTTP.Headers.Values[...]` is the generic string-list name/value machinery
+pointed at that colon. Reading and writing are therefore **asymmetric**:
+
+- **Reading** `HTTP.Headers.Values['Name']` returns everything after the
+  **first** colon of the first matching line **verbatim, without trimming**.
+  Servers send `Name: value` with a space after the colon, and that space ends
+  up at the start of the value: `' https://example.com/'`. Name matching is
+  configured case-insensitive; a missing header returns `''`.
+- **Writing** `HTTP.Headers.Values['Name'] = 'value'` replaces the first line
+  with that name (or appends a new one) as the line `Name:Value` — **no space
+  after the colon**. Whitespace after the colon is optional in HTTP and the
+  line is sent verbatim, so setting a value without one works as expected.
+
+Because of the leading space on reads, **always wrap reads in `Trim()`** —
+otherwise comparisons and prefix tests fail silently
+(`v == 'application/json'` is `false` against `' application/json'`,
+`v:find('^image/')` never matches):
+
+```lua
+if HTTP.GET(u) then
+    local etag    = Trim(HTTP.Headers.Values['ETag'])           -- '"a1b2c3"'
+    local expires = Trim(HTTP.Headers.Values['Last-Modified'])  -- date string
+    ...
+end
+```
+
+On the wire, `Values['Referer'] = 'https://example.com/'` sends
+`Referer:https://example.com/` with no space. That is accepted everywhere, but
+if a site is picky you can reproduce the conventional browser spacing by
+prepending the space yourself.
+
+> [!NOTE]
+> - `Values[...]` matches names case-insensitively and only reads or replaces
+>   the **first** line with that name. A header the server sent more than once
+>   (two `Set-Cookie` lines, for example) needs the raw list, walked line by
+>   line.
+> - Only the **first** colon of a line splits it, so values that contain
+>   colons themselves (`Location: http://example.com/`) read back in full.
+> - An absent header returns `''` (no space), so
+>   `HTTP.Headers.Values['X'] == ''` detects a missing one — but a
+>   present-but-empty header (`X:`) returns `''` too; use the raw list when
+>   the two cases must be told apart.
 
 #### Cookie Storage and Persistence
 
@@ -1404,6 +1455,7 @@ What survives an app restart — and what does not:
 | cookies stored with an `expires=` / `max-age=` attribute | yes | `modules.json` |
 | cookies stored without an expiry (session cookies) | no | memory only |
 | `MODULE.Storage` key/value pairs | **no** | memory only |
+| module-level Lua variables (`local x = ...` / globals outside functions) | no | memory only, **separate copy per thread** — see [below](#module-level-variables-and-the-lua-state) |
 | `HTTP` state (headers, document, `HTTP.Cookies`) | no | memory only |
 
 `MODULE.Storage` is a plain in-memory key-value store — handy for caching
@@ -1474,6 +1526,49 @@ MODULE.Account.Cookies = token
 HTTP.AddServerCookies(MODULE.RootURL, 'session=abc; path=/; max-age=2592000')
 ```
 
+#### Module-Level Variables and the Lua State
+
+Every FMD2 worker thread has **its own Lua state**, and a module's `.lua` file
+is loaded into that state the first time the thread calls one of its handlers.
+So everything at the top level of the file (`local` variables, tables and
+globals defined outside the handler functions) exists **once per thread**, not
+once per module:
+
+- Threads do not see each other's variables, so no locking is needed — but a
+  value one thread computed is **not** available to another thread. Use
+  `MODULE.Storage` when threads must share data.
+- Values **survive between handler calls on the same thread**, so a
+  module-level table works as a private cache (for example, the decrypted
+  patch list of the chapter being downloaded in `Royscans.lua`).
+- The state is **discarded** when the thread starts running a *different*
+  module, and the file is then loaded again from the top. Nothing is kept
+  after an app restart either. Treat module-level variables as a best-effort
+  cache and be ready to rebuild them on a miss.
+- Which thread runs which handler is not fixed: consecutive images of one
+  chapter can be downloaded by different threads, so never rely on a variable
+  set in `OnGetPageNumber` being visible in `OnDownloadImage`. Pass such data
+  through the page links (`TASK.PageLinks` / `TASK.PageContainerLinks`) or
+  `MODULE.Storage`.
+
+```lua
+-- one cache entry per thread: re-fetched at most once per chapter and thread
+local Cache = { key = nil, data = nil }
+
+function DownloadImage()
+    local key = URL:match('/manga%-images/(%d+/[^/]+)/')
+    if Cache.key ~= key then
+        Cache.key, Cache.data = key, LoadChapterData(key)   -- module-side helper
+    end
+    ...
+end
+```
+
+| Need | Use |
+|------|-----|
+| Private, fast cache; fine to rebuild per thread | module-level variable |
+| Data shared by all threads/tasks of the site (not persisted) | `MODULE.Storage` (+ `MODULE.Guardian` for read-modify-write) |
+| Data that must survive a restart | account fields or a persistent cookie |
+
 ---
 
 ## 7. Parsing and Helper Functions
@@ -1535,10 +1630,10 @@ object.
 | `v.Get()` | Get iterator — `for v in x.XPath(...).Get() do ... end` |
 | `v.GetProperty(name)` | Get JSON property value (on JSON objects) |
 | `v.GetAttribute(name)` | Get HTML attribute value (on element nodes) |
-| `v.InnerHTML()` | Inner HTML of the node |
-| `v.OuterHTML()` | Outer HTML of the node |
-| `v.InnerText()` | Text content of the node |
-| `v.ToString()` | String conversion |
+| `v.InnerHTML()` | Inner HTML of the node: the markup between the opening and closing tag |
+| `v.OuterHTML()` | Outer HTML of the node: the markup including the tags themselves |
+| `v.InnerText()` | Visible text of the node — descendant text with whitespace normalized, non-visible elements (`script`, `style`, `template`, …) skipped. Returns `''` on non-node values |
+| `v.ToString()` | Convert the value to a string — works on every value kind (numbers, booleans, JSON values, nodes). On element nodes this is the XPath string-value: all descendant text concatenated verbatim, with the ends trimmed |
 
 Full pipeline example (from `lua/modules/HitomiLa.lua`):
 
@@ -1584,6 +1679,29 @@ What the pieces mean:
 | `.items()` | (dot style) Get all members of the array `items`. |
 | `?name` | (lookup style) Get the key `name`. |
 | `?*` | (lookup style) Get all members of the array or map. |
+
+###### JSON null
+
+The two parsing styles handle an explicit JSON `null` differently:
+
+- `json(*)` turns a `null` field into the **string `'null'`**. `XPathString`
+  returns that literal string, so code has to test against `''` *and*
+  `'null'` (see rejection signal 3 in the [OnGetPageNumber](#ongetpagenumber)
+  account example).
+- `parse-json(.)` follows XPath 3.1 semantics and turns a `null` field into
+  the **empty sequence**. `XPathString` returns `''`, exactly as for a
+  missing key, and `GetProperty('field').ToString()` is `''` as well — no
+  special-casing needed.
+
+When a response can contain explicit nulls, prefer `parse-json(.)`:
+
+```lua
+local x = CreateTXQuery(HTTP.Document)
+
+-- {"data": {"subTitle": null}}
+x.XPathString('json(*)?data?subTitle')          -- 'null'
+x.XPathString('parse-json(.)?data?subTitle')    -- ''
+```
 
 ###### JSON examples
 
@@ -1716,7 +1834,7 @@ local full_url = MaybeFillHost('https://example.com', '/page')
 | `SeparateLeft(text, delimiter)` | Get left part of split string |
 | `SeparateRight(text, delimiter)` | Get right part of split string |
 | `Trim(text[, chars])` | Remove whitespace (or the given characters) |
-| `MaybeFillHost(rootURL, url)` | Ensure URL has full host prefix |
+| `MaybeFillHost(RootURL, url)` | Ensure URL has full host prefix |
 
 #### Status Helper
 
@@ -1759,6 +1877,7 @@ Load a library with `require`. `fmd.*` libraries are implemented natively by the
 | [`fmd.gzip`](#fmdgzip) | Inflate gzip/zlib/deflate data |
 | [`fmd.pcre2`](#fmdpcre2) | PCRE2 regular expressions |
 | [`fmd.imagepuzzle`](#fmdimagepuzzle) | Descramble tile-shuffled images |
+| [`fmd.imagepatch`](#fmdimagepatch) | Paste replacement patches over parts of an image |
 | [`fmd.strings`](#fmdstrings) | `TStringList` objects |
 | [`utils.json`](#utilsjson) | JSON encode/decode in Lua |
 | [`utils.lzstring`](#utilslzstring) | LZ-String decompression |
@@ -1781,7 +1900,7 @@ local crypto = require 'fmd.crypto'
 
 The library merges two registration tables from `baseunits/lua/LuaCrypto.pas`
 (43 methods from `BaseCrypto.pas` and 16 methods from the Synapse `synacode`
-unit), so all **59 functions** below live on the same `crypto` table.
+unit), so all **60 functions** below live on the same `crypto` table.
 
 **Conventions**
 
@@ -1799,7 +1918,7 @@ unit), so all **59 functions** below live on the same `crypto` table.
   internal converter that expects only hex characters — non-hex input there
   can raise an internal error, so validate scraped values first.
 
-**Quick reference (59 functions)**
+**Quick reference (60 functions)**
 
 | Category | Functions |
 |----------|-----------|
@@ -1808,7 +1927,7 @@ unit), so all **59 functions** below live on the same `crypto` table.
 | AES (raw modes) | `AESEncryptCBC` `AESDecryptCBC` `AESEncryptECBPkcs7` `AESDecryptECBPkcs7` `AESEncryptCFB` `AESDecryptCFB` `AESCTR` `AESOFB` `AESEncryptGCM` `AESDecryptGCM` |
 | AES (composite) | `AESEncryptCBCSHA256Base64Pkcs7` `AESDecryptCBCSHA256Base64Pkcs7` `AESDecryptCBCMD5Base64ZerosPadding` `AESDecryptCBCHexBase64ZerosPadding` |
 | Other ciphers | `RC4` |
-| KDF / key exchange | `PBKDF2SHA256` `X25519_PublicKey` `X25519_SharedSecret` `P256_GenerateKeyPair` `P256_PublicKey` `P256_SharedSecret` |
+| KDF / key exchange | `PBKDF2SHA256` `PBKDF2SHA512` `X25519_PublicKey` `X25519_SharedSecret` `P256_GenerateKeyPair` `P256_PublicKey` `P256_SharedSecret` |
 | Authenticated streaming | `SecretStream_InitPull` `SecretStream_Pull` |
 | Encoding / decoding | `EncodeBase64` `DecodeBase64` `EncodeBase64URL` `DecodeBase64URL` `EncodeURL` `DecodeURL` `EncodeURLElement` `HTMLEncode` `HTMLDecode` `EncodeUU` `DecodeUU` `HexToStr` `StrToHexStr` |
 | Checksums | `CRC16` `CRC32` |
@@ -2018,6 +2137,19 @@ local crypto = require 'fmd.crypto'
 -- matches hashlib.pbkdf2_hmac('sha256', b'data', b'salt', 1000, 16)
 print(crypto.StrToHexStr(crypto.PBKDF2SHA256('data', 'salt', 1000, 16)))
 -- D204735BDB5BD30638F3A45B5CDE2A84
+```
+
+**`PBKDF2SHA512(password, salt, iterations, dkLen)`** — standard
+PBKDF2-HMAC-SHA512 (RFC 2898/8018). Same contract as `PBKDF2SHA256`, with the
+SHA-512 PRF: HMAC block size 128, 64-byte digest, so one block covers
+`dkLen` up to 64. Returns the derived key as **raw binary** (`dkLen` bytes).
+Returns `''` if `password` or `salt` is empty or the integers are < 1.
+
+```lua
+local crypto = require 'fmd.crypto'
+-- matches hashlib.pbkdf2_hmac('sha512', b'data', b'salt', 1000, 16)
+print(crypto.StrToHexStr(crypto.PBKDF2SHA512('data', 'salt', 1000, 16)))
+-- 88EAA814D0D5D7C90111BAB6EFD07C0B
 ```
 
 **`X25519_PublicKey(privKey)`** — derives the 32-byte public key from a
@@ -2503,6 +2635,79 @@ end
 > - This is CPU-bound native code — keep grids modest and expect a short
 >   delay per image.
 
+#### fmd.imagepatch
+
+Native image **patcher** for sites that serve every page with a watermark
+burned in and restore the original pixels in the browser by laying small
+replacement images ("patches") over it. It decodes the page (JPG/PNG/WebP),
+pastes each patch at its position, and writes the result — no external tool
+needed. Patch rectangles are given in **percent** of the page size (like CSS
+`left` / `top` / `width` / `height`), so one patch list works at any
+resolution. Patches are **stretched to their rectangle** when their native
+size differs from it, mirroring what the site readers do in the browser
+(some sites ship half-resolution tiles and scale them with CSS).
+
+**Constructors:**
+
+```lua
+local imagepatch = require 'fmd.imagepatch'
+
+local patch = imagepatch.Create()    -- or .New()
+```
+
+**Members:**
+
+| Member | Access | Description |
+|--------|--------|-------------|
+| `patch.Add(left, top, width, height, data)` | method | queue one patch. `left`, `top`, `width`, `height` are numbers in percent (0-100) of the destination image; `data` is the patch image (WebP/PNG/JPG) as a **Base64 string** |
+| `patch.Apply(input, output)` | method | decodes `input` (a `TStream`), pastes all queued patches, writes the result to `output` (a `TStream`); returns `true` on success, `false` if the image could not be decoded |
+| `patch.Clear()` | method | remove all queued patches |
+| `patch.Count` | read | number of queued patches |
+| `patch.JpegQuality` | read/write | JPEG quality (0-100) used when the source is a JPG, default `90` |
+
+`HTTP.Document` is a `TMemoryStream`, so the usual pattern is to patch
+**in place** during `OnDownloadImage`.
+
+Real usage — `lua/modules/Royscans.lua` (the site publishes an encrypted
+`patches.js` per chapter; the module decrypts it, then restores the banner
+area of each page):
+
+```lua
+function DownloadImage()
+    if not HTTP.GET(URL) then return false end
+
+    local list = GetPatchesForFile(json, file)   -- module-side: { {left, top, width, height, base64}, ... }
+    if #list > 0 then
+        local patch = require 'fmd.imagepatch'.Create()
+        patch.JpegQuality = 85
+        for _, p in ipairs(list) do
+            patch.Add(p[1], p[2], p[3], p[4], p[5])
+        end
+        if not patch.Apply(HTTP.Document, HTTP.Document) then return false end  -- in place
+    end
+    return true
+end
+```
+
+> [!NOTE]
+> - Positions are rounded to whole pixels: `x = round(imageWidth * left / 100)`,
+>   `y = round(imageHeight * top / 100)`.
+> - Each patch is **scaled to its rectangle**: when the patch's native size
+>   differs from `round(imageWidth * width / 100)` ×
+>   `round(imageHeight * height / 100)`, it is resampled (bilinear, via
+>   `TMemBitmap.Resample`, which handles up-, down- and mixed-axis scaling)
+>   before being pasted. Patches that already match the rectangle are pasted
+>   **as they are** — no alpha blending.
+> - Patches that extend past the image edge are clipped.
+> - Patches are pasted in the order they were added; later ones overwrite
+>   earlier ones.
+> - The output format follows the input: JPG stays JPG (re-encoded with
+>   `JpegQuality`, so the whole page is recompressed, not just the patched
+>   area), WebP and PNG become PNG.
+> - A patch that cannot be decoded is skipped and an error is written to the
+>   FMD2 log; `Apply` still returns `true` for the rest.
+> - The streams can be the same object (in-place) or two different streams.
+
 #### fmd.strings
 
 A full `TStringList` binding — create extra string lists beyond the injected
@@ -2908,6 +3113,11 @@ For JSON APIs, see [JSON API Handling](#json-api-handling).
 `OnGetPageNumber`. The reason is explained in
 [HTTP.Reset() and Header Lifecycle](#httpreset-and-header-lifecycle).
 
+**Reading response headers:** `HTTP.Headers.Values['Name']` returns the value
+verbatim — including the space the server put after `Name:`, so wrap reads in
+`Trim()`. Writing (`Values['Name'] = 'value'`) works as-is. Both are detailed
+in [Reading and Writing Header Values](#reading-and-writing-header-values).
+
 ### Sites That Need JavaScript
 
 For sites that require JavaScript execution:
@@ -3209,6 +3419,7 @@ logger.SendError('Error: ' .. error_message)
 | Symptom | Cause and fix |
 |---------|---------------|
 | Custom headers work for the first chapter only | `OnGetPageNumber` reuses one `HTTP` object for every chapter. Call `HTTP.Reset()` before setting headers: [HTTP.Reset() and Header Lifecycle](#httpreset-and-header-lifecycle) |
+| Header value comparison fails (extra leading space) | `HTTP.Headers.Values['Name']` returns everything after the colon verbatim, including the space after `Name:`. Wrap reads in `Trim()`: [Reading and Writing Header Values](#reading-and-writing-header-values) |
 | `OnGetImageURL` cannot find the page | `URL` is the **chapter** URL there. Use `TASK.PageContainerLinks[WORKID]`: [`OnGetImageURL`](#ongetimageurl) |
 | Changing a return value has no effect | Several handlers' return values are ignored by the host: [Handler Reference](#handler-reference) |
 | `HTTP` is not available in a handler | `HTTP` is not injected in `OnAccountState`, `OnCheckSite`, `OnAfterImageSaved` and `OnTaskStart` |

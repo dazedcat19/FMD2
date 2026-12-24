@@ -1,5 +1,5 @@
 ----------------------------------------------------------------------------------------------------
--- Module Initialization
+-- Template Initialization
 ----------------------------------------------------------------------------------------------------
 
 local _M = {}
@@ -83,20 +83,21 @@ function _M.GetInfo()
 	MANGAINFO.CoverLink = x.XPathString('featuredImage', info)
 	MANGAINFO.Authors   = x.XPathString('author', info)
 	MANGAINFO.Artists   = x.XPathString('artist', info)
-	MANGAINFO.Genres    = x.XPathString('string-join((genres?*?name, concat(upper-case(substring(seriesType, 1, 1)), lower-case(substring(seriesType, 2)))), ", ")', info)
+	MANGAINFO.Genres    = x.XPathStringAll('(genres?*?name, upper-case(substring(seriesType, 1, 1)) || lower-case(substring(seriesType, 2)))', ', ', info)
 	MANGAINFO.Status    = MangaInfoStatusIfPos(x.XPathString('seriesStatus', info), 'COMING_SOON|MASS_RELEASED|ONGOING', 'COMPLETED', 'HIATUS', 'CANCELLED|DROPPED')
 
 	local summary = x.XPathString('postContent', info)
 	if summary ~= '' then
-		MANGAINFO.Summary = CreateTXQuery(summary).XPathString('string-join(//text(), "\r\n")')
+		MANGAINFO.Summary = CreateTXQuery(summary).XPathStringAll('//text()', '\r\n')
 	end
+
+	local slug = x.XPathString('slug', info)
 
 	if x.XPathCount('chapters?*', info) == 0 then
 		if not HTTP.GET(MODULE.RootURL:gsub('://', '://api.') .. '/api/chapters?postId=' .. mid) then return net_problem end
 		info = CreateTXQuery(HTTP.Document).XPath('parse-json(.)?post')
 	end
 
-	local slug = x.XPathString('slug', info)
 	local show_paid_chapters = MODULE.GetOption('showpaidchapters')
 
 	for v in x.XPath('chapters?*', info).Get() do
@@ -160,11 +161,17 @@ function _M.GetPageNumber()
 		TASK.PageLinks.Add(img.url)
 	end
 
+	if TASK.PageLinks.Count == 0 then
+		u = MODULE.RootURL .. '/series' .. URL:gsub('/[^/]+$', '')
+		if not HTTP.GET(u) then return false end
+		CreateTXQuery(HTTP.Document).XPathStringAll('//div[contains(@class, "comic-images-wrapper")]//img/@src', TASK.PageLinks)
+	end
+	
 	return true
 end
 
 ----------------------------------------------------------------------------------------------------
--- Module After-Initialization
+-- Template After-Initialization
 ----------------------------------------------------------------------------------------------------
 
 return _M

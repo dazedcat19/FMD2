@@ -1,9 +1,8 @@
 ---
 name: 🌟 Feature request
 about: Suggest an idea for this project
-title: "[feature request]"
-labels: ''
-assignees: ''
+title: "[feature request] "
+labels: [Feature Request]
 
 ---
 

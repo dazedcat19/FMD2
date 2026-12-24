@@ -1,58 +1,13 @@
 ----------------------------------------------------------------------------------------------------
--- Module Initialization
-----------------------------------------------------------------------------------------------------
-
-function Init()
-	local m = NewWebsiteModule()
-	m.ID                       = 'f239e87c7a1248d29cdd2ea8a77df36c'
-	m.Name                     = 'MangaPlus'
-	m.RootURL                  = 'https://mangaplus.shueisha.co.jp'
-	m.Category                 = 'English'
-	m.OnGetNameAndLink         = 'GetNameAndLink'
-	m.OnGetInfo                = 'GetInfo'
-	m.OnGetPageNumber          = 'GetPageNumber'
-	m.OnDownloadImage          = 'DownloadImage'
-
-	local slang = require 'fmd.env'.SelectedLanguage
-	local translations = {
-		['en'] = {
-			['imageresolution'] = 'Page resolution:',
-			['resolution'] = 'Low\nMedium\nHigh'
-		},
-		['es'] = {
-			['imageresolution'] = 'Resolución de página:',
-			['resolution'] = 'Bajo\nMedio\nAlto'
-		},
-		['fr'] = {
-			['imageresolution'] = 'Résolution de la page:',
-			['resolution'] = 'Basse\nMoyenne\nHaute'
-		},
-		['id_ID'] = {
-			['imageresolution'] = 'Resolusi halaman:',
-			['resolution'] = 'Rendah\nSedang\nTinggi'
-		},
-		['pt_BR'] = {
-			['imageresolution'] = 'Resolução da Página:',
-			['resolution'] = 'Baixa\nMédia\nAlta'
-		},
-		['ru_RU'] = {
-			['imageresolution'] = 'Разрешение страницы:',
-			['resolution'] = 'Низкое\nСреднее\nВысокое'
-		}
-	}
-	local lang = translations[slang] or translations.en
-	m.AddOptionComboBox('imageresolution', lang.imageresolution, lang.resolution, 2)
-end
-
-----------------------------------------------------------------------------------------------------
--- Local Constants
+-- Module Constants
 ----------------------------------------------------------------------------------------------------
 
 local API_URL = 'https://jumpg-webapi.tokyo-cdn.com/api'
+local USER_AGENT = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36'
 local separator = '↣' -- Save Encryption key in the URL and separate it using obscure char (U+21A3)
+local env = require 'fmd.env'
 local protoc = require 'utils.protoc'
 local pb = require 'pb'
-local proto_file = 'MangaPlus.proto'
 
 ----------------------------------------------------------------------------------------------------
 -- Helper Functions
@@ -103,9 +58,7 @@ local function ReadFile(file)
 end
 
 -- Read File and load it to proto
-local curr_path = debug.getinfo(1, 'S').source
-local curr_script = curr_path:match('[^\\/]*.lua$')
-local target_file = curr_path:gsub(curr_script, proto_file):gsub('@', '')
+local target_file = env.LuaDirectory .. 'modules\\MangaPlus.proto'
 protoc.proto3_optional = true
 protoc:load(ReadFile(target_file))
 
@@ -116,6 +69,8 @@ protoc:load(ReadFile(target_file))
 -- Get links and names from the manga list of the current website.
 function GetNameAndLink()
 	local u = API_URL .. '/title_list/allV2'
+
+	HTTP.UserAgent = USER_AGENT
 	HTTP.Headers.Values['Session-Token'] = GenerateUUID()
 
 	if not HTTP.GET(u) then return net_problem end
@@ -136,6 +91,8 @@ end
 -- Get info and chapter list for the current manga.
 function GetInfo()
 	local u = API_URL .. '/title_detailV3?title_id=' .. URL:match('(%d+)')
+
+	HTTP.UserAgent = USER_AGENT
 	HTTP.Headers.Values['Session-Token'] = GenerateUUID()
 	
 	if not HTTP.GET(u) then return net_problem end
@@ -183,7 +140,9 @@ function GetPageNumber()
 	local imageresolution = {'low', 'high', 'super_high'}
 	local sel_imageresolution = (MODULE.GetOption('imageresolution') or 2) + 1
 	local u = API_URL .. '/manga_viewer?chapter_id=' .. URL:match('(%d+)') .. '&img_quality=' .. imageresolution[sel_imageresolution] .. '&split=yes'
+
 	HTTP.Reset()
+	HTTP.UserAgent = USER_AGENT
 	HTTP.Headers.Values['Session-Token'] = GenerateUUID()
 
 	if not HTTP.GET(u) then return false end
@@ -217,4 +176,50 @@ function DownloadImage()
 	HTTP.Document.WriteString(table.concat(parsed, ''))
 
 	return true
+end
+
+----------------------------------------------------------------------------------------------------
+-- Module Initialization
+----------------------------------------------------------------------------------------------------
+
+function Init()
+	local m = NewWebsiteModule()
+	m.ID                       = 'f239e87c7a1248d29cdd2ea8a77df36c'
+	m.Name                     = 'MangaPlus'
+	m.RootURL                  = 'https://mangaplus.shueisha.co.jp'
+	m.Category                 = 'English'
+	m.OnGetNameAndLink         = 'GetNameAndLink'
+	m.OnGetInfo                = 'GetInfo'
+	m.OnGetPageNumber          = 'GetPageNumber'
+	m.OnDownloadImage          = 'DownloadImage'
+
+	local slang = env.SelectedLanguage
+	local translations = {
+		['en'] = {
+			['imageresolution'] = 'Page resolution:',
+			['resolution'] = 'Low\nMedium\nHigh'
+		},
+		['es'] = {
+			['imageresolution'] = 'Resolución de página:',
+			['resolution'] = 'Bajo\nMedio\nAlto'
+		},
+		['fr'] = {
+			['imageresolution'] = 'Résolution de la page:',
+			['resolution'] = 'Basse\nMoyenne\nHaute'
+		},
+		['id_ID'] = {
+			['imageresolution'] = 'Resolusi halaman:',
+			['resolution'] = 'Rendah\nSedang\nTinggi'
+		},
+		['pt_BR'] = {
+			['imageresolution'] = 'Resolução da Página:',
+			['resolution'] = 'Baixa\nMédia\nAlta'
+		},
+		['ru_RU'] = {
+			['imageresolution'] = 'Разрешение страницы:',
+			['resolution'] = 'Низкое\nСреднее\nВысокое'
+		}
+	}
+	local lang = translations[slang] or translations.en
+	m.AddOptionComboBox('imageresolution', lang.imageresolution, lang.resolution, 2)
 end

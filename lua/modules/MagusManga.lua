@@ -2,7 +2,8 @@
 -- Template Configuration
 ----------------------------------------------------------------------------------------------------
 
-local Template = require 'templates.VTheme'
+local Template = require 'templates.EZManga'
+API_URL = 'https://api.magustoon.org/api/v1'
 
 ----------------------------------------------------------------------------------------------------
 -- Event Functions

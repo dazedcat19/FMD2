@@ -42,13 +42,12 @@ function GetInfo()
 
 	local x = CreateTXQuery(HTTP.Document)
 	MANGAINFO.Title     = x.XPathString('//h1')
-	MANGAINFO.CoverLink = MaybeFillHost(MODULE.RootURL, x.XPathString('(//div[contains(@class, "comic-cover")])[1]/img/@src'))
-	MANGAINFO.Genres    = x.XPathStringAll('//ul[@class="comic-chips"]/li')
+	MANGAINFO.CoverLink = MaybeFillHost(MODULE.RootURL, x.XPathString('(//img[@class="comic-cover__img"])[1]/@src'))
+	MANGAINFO.Genres    = x.XPathStringAll('(//ul[@class="comic-chips"]/li, //span[@class="comic-type-pill"])')
 	MANGAINFO.Status    = MangaInfoStatusIfPos(x.XPathString('//span[contains(@class, "comic-meta__status")]'), 'en emisión', 'completado', 'en hiato', 'cancel')
 	MANGAINFO.Summary   = x.XPathString('//p[@id="comic-description"]')
 
-	local page = 1
-	local pages = math.ceil(x.XPathString('//button[@id="chapterlist-tab-chapters"]/span'):match('%d+') / x.XPathCount('//a[@data-chapter-label]')) or 1
+	local page, pages = 1, math.ceil(x.XPathString('//button[@id="chapterlist-tab-chapters"]/span'):match('%d+') / x.XPathCount('//a[@data-chapter-label]')) or 1
 	while true do
 		for v in x.XPath('//a[@data-chapter-label and not(contains(@href, "/auth/"))]').Get() do
 			MANGAINFO.ChapterLinks.Add(v.GetAttribute('href'))

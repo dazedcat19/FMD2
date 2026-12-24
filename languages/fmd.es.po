@@ -12,6 +12,11 @@ msgstr ""
 "Last-Translator: Mariolr & Lordzidiousback (AKA LZB)\n"
 "Language: es_419\n"
 
+#: brotlidec.serrloadfailed
+#, object-pascal-format
+msgid "Can not load Brotli compression library \"%s\". Check your installation."
+msgstr ""
+
 #: checkupdate.rs_btncheckupdates
 msgctxt "checkupdate.rs_btncheckupdates"
 msgid "Check for latest version"
@@ -2190,6 +2195,10 @@ msgstr "Ver Información del Manga"
 msgid "Change \"Save to\""
 msgstr "Cambiar \"Guardar En\""
 
+#: tmainform.mifavoritescheckmissingchapters.caption
+msgid "Check for missing chapters"
+msgstr ""
+
 #: tmainform.mifavoriteschecknewchapter.caption
 msgctxt "tmainform.mifavoriteschecknewchapter.caption"
 msgid "Check for new chapter"
@@ -2959,4 +2968,9 @@ msgstr "Actualizando Lista"
 #, object-pascal-format
 msgid "Can not load WebP codec library \"%s\". Check your installation."
 msgstr "No se puede cargar libreria de codec WebP \"%s\". Revisa tu instalación."
+
+#: zstddec.serrloadfailed
+#, object-pascal-format
+msgid "Can not load Zstd compression library \"%s\". Check your installation."
+msgstr ""
 

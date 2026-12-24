@@ -11,6 +11,11 @@ msgstr ""
 "Language: en\n"
 "X-Generator: Poedit 2.3\n"
 
+#: brotlidec.serrloadfailed
+#, object-pascal-format
+msgid "Can not load Brotli compression library \"%s\". Check your installation."
+msgstr ""
+
 #: checkupdate.rs_btncheckupdates
 msgctxt "checkupdate.rs_btncheckupdates"
 msgid "Check for latest version"
@@ -2195,6 +2200,10 @@ msgstr "View manga info"
 msgid "Change \"Save to\""
 msgstr "Change \"Save to\""
 
+#: tmainform.mifavoritescheckmissingchapters.caption
+msgid "Check for missing chapters"
+msgstr ""
+
 #: tmainform.mifavoriteschecknewchapter.caption
 msgctxt "TMAINFORM.MIFAVORITESCHECKNEWCHAPTER.CAPTION"
 msgid "Check for new chapter"
@@ -2964,4 +2973,9 @@ msgstr "Updating list"
 #, object-pascal-format
 msgid "Can not load WebP codec library \"%s\". Check your installation."
 msgstr "Can not load WebP codec library \"%s\". Check your installation."
+
+#: zstddec.serrloadfailed
+#, object-pascal-format
+msgid "Can not load Zstd compression library \"%s\". Check your installation."
+msgstr ""
 

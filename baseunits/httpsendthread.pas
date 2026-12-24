@@ -605,6 +605,7 @@ var
   s, h, p: String;
   HTTPHeader: TStringList;
   dstream: TMemoryStream;
+  decoded: Boolean;
   content_encoding: TContentEncoding;
 
 begin
@@ -692,13 +693,19 @@ begin
       dstream := TMemoryStream.Create;
       try
         case content_encoding of
-          ceGzip: unzipStream(Document, dstream);
-          ceBrotli: BrotliDecodeStream(Document, dstream);
-          ceZstd: ZstdDecodeStream(Document, dstream);
-          else;
+          ceGzip: begin
+            unzipStream(Document, dstream);
+            decoded := True;
+          end;
+          ceBrotli: decoded := BrotliDecodeStream(Document, dstream);
+          ceZstd: decoded := ZstdDecodeStream(Document, dstream);
+          else decoded := False;
         end;
-        Document.Clear;
-        Document.LoadFromStream(dstream);
+        if decoded then
+        begin
+          Document.Clear;
+          Document.LoadFromStream(dstream);
+        end;
       except
       end;
       dstream.Free;

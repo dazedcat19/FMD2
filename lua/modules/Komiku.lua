@@ -1,22 +1,5 @@
 ----------------------------------------------------------------------------------------------------
--- Module Initialization
-----------------------------------------------------------------------------------------------------
-
-function Init()
-	local m = NewWebsiteModule()
-	m.ID                       = '5af0f26f0d034fb2b42ee65d7e4188ab'
-	m.Name                     = 'Komiku'
-	m.RootURL                  = 'https://komiku.org'
-	m.Category                 = 'Indonesian'
-	m.OnGetDirectoryPageNumber = 'GetDirectoryPageNumber'
-	m.OnGetNameAndLink         = 'GetNameAndLink'
-	m.OnGetInfo                = 'GetInfo'
-	m.OnGetPageNumber          = 'GetPageNumber'
-	m.OnBeforeDownloadImage    = 'BeforeDownloadImage'
-end
-
-----------------------------------------------------------------------------------------------------
--- Local Constants
+-- Module Constants
 ----------------------------------------------------------------------------------------------------
 
 local DirectoryPagination = '/daftar-komik/?halaman='
@@ -77,7 +60,7 @@ function GetPageNumber()
 
 	if not HTTP.GET(u) then return false end
 
-	CreateTXQuery(HTTP.Document).XPathStringAll('//*[@id="Baca_Komik"]/img/@src', TASK.PageLinks)
+	CreateTXQuery(HTTP.Document).XPathStringAll('//div[@id="Baca_Komik"]/img/@data-src', TASK.PageLinks)
 
 	return true
 end
@@ -87,4 +70,21 @@ function BeforeDownloadImage()
 	HTTP.Headers.Values['Referer'] = MODULE.RootURL
 
 	return true
+end
+
+----------------------------------------------------------------------------------------------------
+-- Module Initialization
+----------------------------------------------------------------------------------------------------
+
+function Init()
+	local m = NewWebsiteModule()
+	m.ID                       = '5af0f26f0d034fb2b42ee65d7e4188ab'
+	m.Name                     = 'Komiku'
+	m.RootURL                  = 'https://komiku.org'
+	m.Category                 = 'Indonesian'
+	m.OnGetDirectoryPageNumber = 'GetDirectoryPageNumber'
+	m.OnGetNameAndLink         = 'GetNameAndLink'
+	m.OnGetInfo                = 'GetInfo'
+	m.OnGetPageNumber          = 'GetPageNumber'
+	m.OnBeforeDownloadImage    = 'BeforeDownloadImage'
 end

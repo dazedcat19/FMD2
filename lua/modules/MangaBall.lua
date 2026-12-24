@@ -1,10 +1,12 @@
 ----------------------------------------------------------------------------------------------------
--- Local Constants
+-- Module Constants
 ----------------------------------------------------------------------------------------------------
 
-local domain = 'mangaball.com'
+local domain = 'mangaball.net'
 local API_URL = 'https://api.' .. domain .. '/api/v1'
 local DirectoryPagination = '/title/search-advanced?sort_by=created_at&sort_order=desc&adult_mode=all&limit=10000&page='
+local crypto = require 'fmd.crypto'
+
 local Langs = {
     {  nil, 'All' },
     { 'sq', 'Albanian' },
@@ -83,7 +85,7 @@ function GetDirectoryPageNumber()
 
 	if not HTTP.GET(u) then return net_problem end
 
-	PAGENUMBER = tonumber(CreateTXQuery(require 'fmd.crypto'.HTMLEncode(HTTP.Document.ToString())).XPathString('json(*).pagination.total_pages')) or 1
+	PAGENUMBER = tonumber(CreateTXQuery(crypto.HTMLEncode(HTTP.Document.ToString())).XPathString('json(*).pagination.total_pages')) or 1
 
 	return no_error
 end
@@ -94,7 +96,7 @@ function GetNameAndLink()
 
 	if not HTTP.GET(u) then return net_problem end
 
-	for v in CreateTXQuery(require 'fmd.crypto'.HTMLEncode(HTTP.Document.ToString())).XPath('json(*).data()').Get() do
+	for v in CreateTXQuery(crypto.HTMLEncode(HTTP.Document.ToString())).XPath('json(*).data()').Get() do
 		LINKS.Add('title-detail/' .. v.GetProperty('id').ToString())
 		NAMES.Add(v.GetProperty('name').ToString())
 	end
@@ -104,8 +106,7 @@ end
 
 -- Get info and chapter list for the current manga.
 function GetInfo()
-	local crypto = require 'fmd.crypto'
-	local mid = URL:match('(%x+)/?$')
+	local mid = URL:match('/title%-detail/(%x+)')
 	local u = API_URL .. '/title/detail/' .. mid
 
 	if not HTTP.GET(u) then return net_problem end
@@ -113,10 +114,10 @@ function GetInfo()
 	local x = CreateTXQuery(crypto.HTMLEncode(HTTP.Document.ToString()))
 	local info = x.XPath('json(*).data')
 	MANGAINFO.Title     = x.XPathString('name', info)
-	MANGAINFO.AltTitles = x.XPathString('string-join(alternateName?*, ", ")', info)
-	MANGAINFO.CoverLink = 'https://bulbasaur.poke-black-and-white.net/covers/' .. x.XPathString('image?cover?path', info)
-	MANGAINFO.Authors   = x.XPathString('string-join(author?*?name, ", ")', info)
-	MANGAINFO.Genres    = x.XPathString('string-join(tags?*?name, ", ")', info)
+	MANGAINFO.AltTitles = x.XPathStringAll('alternateName?*', ', ', info)
+	MANGAINFO.CoverLink = 'https://bulbasaur.poke-black-and-white.net/covers/' .. x.XPathString('image?cover?path', info):gsub('\\', '/')
+	MANGAINFO.Authors   = x.XPathStringAll('author?*?name', ', ', info)
+	MANGAINFO.Genres    = x.XPathStringAll('tags?*?name', ', ', info)
 	MANGAINFO.Status    = MangaInfoStatusIfPos(x.XPathString('status', info))
 	MANGAINFO.Summary   = x.XPathString('description', info)
 
@@ -124,11 +125,10 @@ function GetInfo()
 	local optlang   = MODULE.GetOption('lang')
 	local optlangid = FindLanguage(optlang)
 	local langparam = optlangid and '&language=' .. optlangid or ''
-	local page      = 1
-	local pages     = nil
+	local page, pages = 1
 
 	while true do
-		u = API_URL .. '/title/chapter-listing?title_id=' .. mid .. '&page=' .. page .. '&limit=100&group_by=chapter_number' .. langparam
+		u = API_URL .. '/title/chapter-listing?title_id=' .. mid .. '&page=' .. page .. '&sort_order=asc&limit=999' .. langparam
 
 		if not HTTP.GET(u) then return net_problem end
 
@@ -156,9 +156,6 @@ function GetInfo()
 		end
 		if page >= pages then break end
 		page = page + 1
-	end
-	if optlang == 0 then
-		MANGAINFO.ChapterLinks.Reverse(); MANGAINFO.ChapterNames.Reverse()
 	end
 
 	HTTP.Reset()

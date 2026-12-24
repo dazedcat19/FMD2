@@ -1,26 +1,8 @@
 ----------------------------------------------------------------------------------------------------
--- Module Initialization
+-- Module Constants
 ----------------------------------------------------------------------------------------------------
 
-function Init()
-	local m = NewWebsiteModule()
-	m.ID                       = 'ecb578081a794d1d9507ab4b08d0ecc3'
-	m.Name                     = 'MGJinx'
-	m.RootURL                  = 'https://mgjinx.com'
-	m.Category                 = 'English'
-	m.OnGetDirectoryPageNumber = 'GetDirectoryPageNumber'
-	m.OnGetNameAndLink         = 'GetNameAndLink'
-	m.OnGetInfo                = 'GetInfo'
-	m.OnGetPageNumber          = 'GetPageNumber'
-	m.SortedList               = true
-end
-
-----------------------------------------------------------------------------------------------------
--- Local Constants
-----------------------------------------------------------------------------------------------------
-
-local Template = require 'templates.MadTheme'
-UseLegacyApi = true
+local Template = require 'templates.InitManga'
 
 ----------------------------------------------------------------------------------------------------
 -- Event Functions
@@ -52,4 +34,21 @@ function GetPageNumber()
 	Template.GetPageNumber()
 
 	return true
+end
+
+----------------------------------------------------------------------------------------------------
+-- Module Initialization
+----------------------------------------------------------------------------------------------------
+
+function Init()
+	local m = NewWebsiteModule()
+	m.ID                       = 'd3779b48c3564b54b862396664baaad0'
+	m.Name                     = 'Mgread'
+	m.RootURL                  = 'https://mgread.io'
+	m.Category                 = 'Webcomics'
+	m.OnGetDirectoryPageNumber = 'GetDirectoryPageNumber'
+	m.OnGetNameAndLink         = 'GetNameAndLink'
+	m.OnGetInfo                = 'GetInfo'
+	m.OnGetPageNumber          = 'GetPageNumber'
+	m.SortedList               = true
 end

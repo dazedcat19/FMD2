@@ -354,6 +354,7 @@ procedure TModuleContainer.PrepareHTTP(const AHTTP: THTTPSendThread);
 var
   s: String;
 begin
+  AHTTP.UserAgent := DefaultUserAgent;
   AHTTP.CookieManager := FCookieManager;
   AHTTP.ConnectionsQueue := FConnectionsQueue;
   AHTTP.OnHTTPRequest := @WebsiteBypassHTTPRequest;

@@ -1,8 +1,19 @@
 ----------------------------------------------------------------------------------------------------
+-- Local Constants
+----------------------------------------------------------------------------------------------------
+
+local DOMAINS = {
+	'https://comix.li',
+	'https://comix.st',
+	'https://comix.ws',
+}
+
+----------------------------------------------------------------------------------------------------
 -- Helper Functions
 ----------------------------------------------------------------------------------------------------
 
-local function GetMangaListFetchScript(page)
+local function GetMangaListFetchScript(page, is_headless)
+	local headless_val = is_headless and 'true' or 'false'
 	return [[
 	const hookCode = `
 		window.__comixBrowsePayloads = [];
@@ -25,7 +36,7 @@ local function GetMangaListFetchScript(page)
 	await page.evaluateOnNewDocument(hookCode);
 	await page.reload({ waitUntil: 'domcontentloaded', timeout: 90000 });
 
-	const resultJSON = await page.evaluate(async (pageNumber) => {
+	const resultJSON = await page.evaluate(async (pageNumber, isHeadless) => {
 		return await new Promise((resolve) => {
 			let submitted = false;
 			let watchdog = null;
@@ -36,11 +47,20 @@ local function GetMangaListFetchScript(page)
 				clearInterval(poll);
 				resolve(data);
 			};
-			watchdog = setTimeout(() => finish({ error: 'Timed out waiting for browse data' }), 45000);
+			const maxWait = isHeadless ? 10000 : 45000;
+			watchdog = setTimeout(() => finish({ error: 'Timed out waiting for browse data' }), maxWait);
 			const isMangaItems = (items) => items.length > 0 && items.every((item) => item &&
 				typeof item.title === 'string' &&
 				(typeof item.hid === 'string' || typeof item.url === 'string'));
 			const poll = setInterval(() => {
+				if (isHeadless) {
+					const hasWaf = document.querySelector('iframe[src*="@waf/challenge"], iframe[src*="challenges.cloudflare.com"], iframe[src*="turnstile"], div#cf-turnstile, .cf-turnstile, #challenge-stage, #challenge-form');
+					const isCfTitle = /Just a moment|Attention Required|Cloudflare/i.test(document.title || '');
+					if (hasWaf || isCfTitle) {
+						finish({ error: 'Timed out waiting for browse data (Cloudflare challenge detected)' });
+						return;
+					}
+				}
 				const payloads = window.__comixBrowsePayloads || [];
 				for (const result of payloads) {
 					if (!isMangaItems(result.items)) continue;
@@ -59,13 +79,14 @@ local function GetMangaListFetchScript(page)
 				}
 			}, 100);
 		});
-	}, ]] .. page .. [[);
+	}, ]] .. page .. [[, ]] .. headless_val .. [[);
 
 	console.log(JSON.stringify(resultJSON));
 	]]
 end
 
-local function GetChapterFetchScript(mid)
+local function GetChapterFetchScript(mid, is_headless)
+	local headless_val = is_headless and 'true' or 'false'
 	return [[
 	const hookCode = `
 		window.__comixChapterPages = [];
@@ -99,8 +120,9 @@ local function GetChapterFetchScript(mid)
 	await page.evaluateOnNewDocument(hookCode);
 	await page.reload({ waitUntil: 'domcontentloaded', timeout: 90000 });
 
-	const resultJSON = await page.evaluate(async (mangaId) => {
+	const resultJSON = await page.evaluate(async (mangaId, isHeadless) => {
 		let info = null;
+		const initialPages = [];
 		try {
 			const initialData = document.querySelector('script#initial-data');
 			if (initialData) {
@@ -108,7 +130,12 @@ local function GetChapterFetchScript(mid)
 				for (const key of Object.keys(queries)) {
 					if (key.includes('"detail"')) {
 						info = queries[key];
-						break;
+					}
+					if (key.includes('"chapters"') || key.includes('"chapter"')) {
+						const holder = queries[key];
+						if (holder && holder.items && holder.meta) {
+							initialPages.push(holder);
+						}
 					}
 				}
 			}
@@ -118,6 +145,8 @@ local function GetChapterFetchScript(mid)
 			return await new Promise((resolve) => {
 				let settled = false;
 				let watchdog = null;
+				const startTime = Date.now();
+
 				const finish = (data) => {
 					if (settled) return;
 					settled = true;
@@ -128,19 +157,16 @@ local function GetChapterFetchScript(mid)
 				const fail = (message) => finish({ error: String(message) });
 				const resetWatchdog = () => {
 					if (watchdog) clearTimeout(watchdog);
-					watchdog = setTimeout(() => fail('Timed out waiting for chapter data'), 90000);
+					watchdog = setTimeout(() => fail('Timed out waiting for chapter data'), isHeadless ? 20000 : 90000);
 				};
 
-				const chapterPath = '/title/' + mangaId + '-';
 				const maxPages = 1000;
-				const pagesInFlight = 4;
+				const pagesInFlight = 6;
 				const chapters = [];
 				const received = new Map();
 				const isChapter = (item) => item &&
-					typeof item.id === 'number' &&
-					typeof item.number === 'number' &&
-					typeof item.url === 'string' &&
-					item.url.includes(chapterPath);
+					(typeof item.id === 'number' || typeof item.id === 'string') &&
+					typeof item.url === 'string';
 				let lastPage = null;
 				let nextToRead = 1;
 				let nextToRequest = 2;
@@ -161,13 +187,8 @@ local function GetChapterFetchScript(mid)
 						const meta = pageData.meta;
 						if (!meta.hasNext || nextToRead >= lastPage) {
 							done = true;
-							const count = new Set(chapters.map((item) => item.id)).size;
-							if (count === meta.total) {
-								chapters.sort((a, b) => (a.number || 0) - (b.number || 0) || (a.id || 0) - (b.id || 0));
-								finish({ items: chapters, info: info });
-							} else {
-								fail('Got ' + count + ' of ' + meta.total + ' chapters');
-							}
+							chapters.sort((a, b) => (parseFloat(a.number) || 0) - (parseFloat(b.number) || 0) || (a.id || 0) - (b.id || 0));
+							finish({ items: chapters, info: info });
 							return;
 						}
 						nextToRead++;
@@ -182,22 +203,35 @@ local function GetChapterFetchScript(mid)
 					if (done) return;
 					const items = holder.items;
 					const meta = holder.meta;
-					if (!meta || !Array.isArray(items) || !items.every(isChapter)) return;
-					if (items.length === 0 && meta.total !== 0) return;
-					if (typeof meta.page !== 'number' || typeof meta.lastPage !== 'number') {
-						done = true;
-						fail('Chapter list has no page numbers');
-						return;
+					if (!meta || !Array.isArray(items) || items.length === 0) return;
+					if (!items.some(isChapter)) return;
+					const pageNum = typeof meta.page === 'number' ? meta.page : (typeof meta.current_page === 'number' ? meta.current_page : null);
+					if (pageNum === null) return;
+					if (pageNum < nextToRead || received.has(pageNum)) return;
+					if (lastPage === null) {
+						const totalPages = (typeof meta.lastPage === 'number' && meta.lastPage) || (typeof meta.last_page === 'number' && meta.last_page) || 1;
+						lastPage = Math.min(totalPages, maxPages);
 					}
-					if (meta.page < nextToRead || received.has(meta.page)) return;
-					if (lastPage === null) lastPage = Math.min(meta.lastPage, maxPages);
-					received.set(meta.page, { items: items, meta: meta });
+					received.set(pageNum, { items: items, meta: meta });
 					resetWatchdog();
 					advance();
 				};
 
+				for (const p of initialPages) {
+					handle(p);
+				}
+
 				const poll = setInterval(() => {
-					const queue = window.__comixChapterPages;
+					if (isHeadless && chapters.length === 0) {
+						const isCf = /Just a moment|Attention Required|Cloudflare/i.test(document.title || '') ||
+							document.querySelector('iframe[src*="@waf/challenge"], iframe[src*="challenges.cloudflare.com"], iframe[src*="turnstile"], div#cf-turnstile, .cf-turnstile, #challenge-stage, #challenge-form');
+						if (isCf) {
+							fail('Timed out waiting for chapter data (Cloudflare challenge detected)');
+							return;
+						}
+					}
+
+					const queue = window.__comixChapterPages || [];
 					while (queue.length > 0) {
 						handle(queue.shift());
 						if (settled) return;
@@ -205,20 +239,25 @@ local function GetChapterFetchScript(mid)
 				}, 100);
 				resetWatchdog();
 
-				navigateToPage(1);
-				setTimeout(() => { if (!received.has(1) && !done) navigateToPage(2); }, 4000);
-				setTimeout(() => { if (!received.has(1) && !done) navigateToPage(1); }, 8000);
+				if (!received.has(1)) {
+					navigateToPage(1);
+					setTimeout(() => { if (!received.has(1) && !done) navigateToPage(2); }, 1500);
+					setTimeout(() => { if (!received.has(1) && !done) navigateToPage(1); }, 3000);
+				} else {
+					advance();
+				}
 			});
 		} catch (e) {
 			return { error: e.message || String(e) };
 		}
-	}, ]] .. string.format('%q', mid) .. [[);
+	}, ]] .. string.format('%q', mid) .. [[, ]] .. headless_val .. [[);
 
 	console.log(JSON.stringify(resultJSON));
 	]]
 end
 
-local function GetPageFetchScript()
+local function GetPageFetchScript(is_headless)
+	local headless_val = is_headless and 'true' or 'false'
 	return [[
 	const hookCode = `
 		window.__comixPagesHolder = null;
@@ -255,7 +294,7 @@ local function GetPageFetchScript()
 	await page.evaluateOnNewDocument(hookCode);
 	await page.reload({ waitUntil: 'domcontentloaded', timeout: 90000 });
 
-	const resultJSON = await page.evaluate(async () => {
+	const resultJSON = await page.evaluate(async (isHeadless) => {
 		return await new Promise((resolve) => {
 			let submitted = false;
 			let watchdog = null;
@@ -266,8 +305,17 @@ local function GetPageFetchScript()
 				clearInterval(poll);
 				resolve(data);
 			};
-			watchdog = setTimeout(() => finish({ error: 'Timed out waiting for chapter pages' }), 60000);
+			const maxWait = isHeadless ? 10000 : 60000;
+			watchdog = setTimeout(() => finish({ error: 'Timed out waiting for chapter pages' }), maxWait);
 			const poll = setInterval(() => {
+				if (isHeadless) {
+					const hasWaf = document.querySelector('iframe[src*="@waf/challenge"], iframe[src*="challenges.cloudflare.com"], iframe[src*="turnstile"], div#cf-turnstile, .cf-turnstile, #challenge-stage, #challenge-form');
+					const isCfTitle = /Just a moment|Attention Required|Cloudflare/i.test(document.title || '');
+					if (hasWaf || isCfTitle) {
+						finish({ error: 'Timed out waiting for chapter pages (Cloudflare challenge detected)' });
+						return;
+					}
+				}
 				const holder = window.__comixPagesHolder;
 				if (!holder) return;
 				const base = String(holder.baseUrl || '').replace(/\/$/, '');
@@ -289,7 +337,7 @@ local function GetPageFetchScript()
 				finish({ links: links });
 			}, 100);
 		});
-	});
+	}, ]] .. headless_val .. [[);
 	console.log(JSON.stringify(resultJSON));
 	]]
 end
@@ -299,23 +347,94 @@ local function IsTimedOut(output)
 	return output:find('Timed out waiting', 1, true) ~= nil
 end
 
-local function RunBrowserScript(url, js_code)
+-- Remembered working domain; reused only while the domain setting is unchanged.
+local working_domain, working_opt
+
+-- The domain requests should use right now.
+local function GetDomain()
+	local pinned = tonumber(MODULE.GetOption('domain')) or 0
+	if pinned >= 1 and pinned <= #DOMAINS then
+		return DOMAINS[pinned]
+	end
+
+	if working_domain then return working_domain end
+
+	return DOMAINS[1]
+end
+
+-- Remember the working domain for the next requests.
+local function SetDomain(d)
+	working_domain = d
+	working_opt = tonumber(MODULE.GetOption('domain')) or 0
+end
+
+-- Ordered list of domains to try for the next request.
+local function GetDomainCandidates()
+	local list, seen = {}, {}
+	local function add(d)
+		if d and d ~= '' and not seen[d] then
+			list[#list + 1] = d
+			seen[d] = true
+		end
+	end
+	local pinned = tonumber(MODULE.GetOption('domain')) or 0
+	if pinned >= 1 and pinned <= #DOMAINS then
+		add(DOMAINS[pinned])
+		return list
+	end
+	if working_domain and working_opt == pinned then
+		add(working_domain)
+	end
+	for _, d in ipairs(DOMAINS) do add(d) end
+
+	return list
+end
+
+local function RunBrowserScript(url, script_generator)
 	local nodejs = require 'utils.nodejs'
 	local flag_key = 'visible_' .. url
 	local force_visible = MODULE.Storage[flag_key] ~= ''
 	local show_browser = MODULE.GetOption('showbrowser')
+	if show_browser == nil then show_browser = false end
+
+	local headless_first = not (show_browser or force_visible)
+	local js_code = type(script_generator) == 'function' and script_generator(headless_first) or script_generator
 
 	local output = nodejs.run_html_load_with_js(url, js_code, {
-		headless = not (show_browser or force_visible)
+		headless = headless_first
 	})
 
-	if IsTimedOut(output) and not (show_browser or force_visible) then
+	if IsTimedOut(output) and headless_first then
+		print('Comix: headless attempt timed out/challenged (' .. tostring(output):gsub('[\r\n]+', ' ') .. '), retrying with visible browser...')
 		MODULE.Storage[flag_key] = '1'
-		output = nodejs.run_html_load_with_js(url, js_code, { headless = false })
+		local visible_js_code = type(script_generator) == 'function' and script_generator(false) or script_generator
+		output = nodejs.run_html_load_with_js(url, visible_js_code, {
+			headless = false
+		})
 	end
 
 	if force_visible and not IsTimedOut(output) then
 		MODULE.Storage[flag_key] = ''
+	end
+
+	return output
+end
+
+-- Load a page through the browser using the configured mirror fallback.
+local function RequestPage(urlpath, script_generator)
+	local json = require 'utils.json'
+	local output = ''
+	for _, d in ipairs(GetDomainCandidates()) do
+		output = RunBrowserScript(d .. urlpath, script_generator)
+		local ok, data = pcall(json.decode, output)
+		if ok and type(data) == 'table' and not data.error then
+			SetDomain(d)
+			return output
+		end
+	end
+
+	if not pcall(json.decode, output) then
+		output = '{"error":"Failed to load data from all domains"}'
 	end
 
 	return output
@@ -329,8 +448,9 @@ local function GetDirectoryPage(page)
 	local timestamp = tonumber(MODULE.Storage[key .. '_time']) or 0
 
 	if output == '' or (now - timestamp) >= 900 then
-		local js_code = GetMangaListFetchScript(page)
-		output = RunBrowserScript(MODULE.RootURL .. '/browse?order%5Bcreated_at%5D=desc&page=' .. page, js_code)
+		output = RequestPage('/browse?order%5Bcreated_at%5D=desc&page=' .. page, function(is_headless)
+			return GetMangaListFetchScript(page, is_headless)
+		end)
 
 		if not json.decode(output).error then
 			MODULE.Storage[key] = output
@@ -520,7 +640,9 @@ function GetInfo()
 	local timestamp = tonumber(MODULE.Storage[mid .. '_time']) or 0
 
 	if output == '' or (now - timestamp) >= 900 then
-		output = RunBrowserScript(MODULE.RootURL .. URL, GetChapterFetchScript(mid))
+		output = RequestPage(URL, function(is_headless)
+			return GetChapterFetchScript(mid, is_headless)
+		end)
 		if not json.decode(output).error then
 			MODULE.Storage[mid] = output
 			MODULE.Storage[mid .. '_time'] = now
@@ -533,6 +655,8 @@ function GetInfo()
 		print(data.error)
 		return no_error
 	end
+
+	MANGAINFO.URL = GetDomain() .. URL
 
 	local info = data.info
 	if not info then return no_error end
@@ -564,7 +688,7 @@ function GetInfo()
 
 	MANGAINFO.Title     = info.title
 	MANGAINFO.AltTitles = table.concat(info.altTitles or {}, ', ')
-	MANGAINFO.CoverLink = MaybeFillHost(MODULE.RootURL, info.poster and info.poster.medium)
+	MANGAINFO.CoverLink = MaybeFillHost(GetDomain(), info.poster and info.poster.medium)
 	MANGAINFO.Authors   = table.concat(authors, ', ')
 	MANGAINFO.Artists   = table.concat(artists, ', ')
 	MANGAINFO.Genres    = table.concat(genres, ', ')
@@ -578,25 +702,41 @@ function GetInfo()
 	local has_integer  = {}
 	local raw_chapters = {}
 
-	for _, v in ipairs(data.items or {}) do
-		local number = tostring(v.number)
-		local id = v.id
-		local name = v.name
-		local vol_num = v.volume
-		local group = type(v.group) == 'table' and v.group or {}
-		local scan_group_id = group.id or 0
-		local scan_group_name = group.name
-		local votes = v.votes or 0
-		local official = v.isOfficial
-		local url = v.url
+	if not deduplicate then
+		table.sort(data.items or {}, function(a, b)
+			local aOff = (a.isOfficial or a.is_official or a.official) and 1 or 0
+			local bOff = (b.isOfficial or b.is_official or b.official) and 1 or 0
+			if aOff ~= bOff then
+				return aOff > bOff
+			end
+			local gA = tostring((type(a.group) == 'table' and a.group.name) or a.group_name or ''):lower()
+			local gB = tostring((type(b.group) == 'table' and b.group.name) or b.group_name or ''):lower()
+			if gA ~= gB then
+				return gA < gB
+			end
+			local numA = tonumber(a.number) or 0
+			local numB = tonumber(b.number) or 0
+			if numA ~= numB then
+				return numA < numB
+			end
+			return (a.url or '') < (b.url or '')
+		end)
 
-		if not deduplicate then
+		for _, v in ipairs(data.items or {}) do
+			local number = tostring(v.number or '')
+			local name = v.name or ''
+			local vol_num = v.volume or 0
+			local group = type(v.group) == 'table' and v.group or {}
+			local scan_group_name = group.name or v.group_name
+			local official = (v.isOfficial or v.is_official or v.official) and true or false
+			local url = v.url
+
 			local volume = (vol_num ~= 0) and ('Vol. ' .. vol_num .. ' ') or ''
 			local chapter = number ~= '' and ('Ch. ' .. number) or ''
 			local title = name ~= '' and (' - ' .. name) or ''
 			local scanlator = ''
 			if optgroup then
-				if scan_group_name then
+				if scan_group_name and scan_group_name ~= '' then
 					scanlator = ' [' .. scan_group_name .. ']'
 				elseif official then
 					scanlator = ' [Official]'
@@ -607,7 +747,20 @@ function GetInfo()
 
 			MANGAINFO.ChapterLinks.Add(url)
 			MANGAINFO.ChapterNames.Add(volume .. chapter .. title .. scanlator)
-		else
+		end
+	else
+		for _, v in ipairs(data.items or {}) do
+			local number = tostring(v.number)
+			local id = v.id or 0
+			local name = v.name or ''
+			local vol_num = v.volume or 0
+			local group = type(v.group) == 'table' and v.group or {}
+			local scan_group_id = group.id or 0
+			local scan_group_name = group.name
+			local votes = v.votes or 0
+			local official = v.isOfficial
+			local url = v.url
+
 			table.insert(raw_chapters, {
 				id = id, name = name, vol_num = vol_num, number = number,
 				scan_group_id = scan_group_id, scan_group_name = scan_group_name,
@@ -654,6 +807,15 @@ function GetInfo()
 			end
 		end
 
+		table.sort(chapter_list, function(a, b)
+			local numA = tonumber(a) or 0
+			local numB = tonumber(b) or 0
+			if numA ~= numB then
+				return numA < numB
+			end
+			return a < b
+		end)
+
 		for _, key in ipairs(chapter_list) do
 			local ch = chapter_map[key]
 
@@ -684,7 +846,9 @@ function GetPageNumber()
 	local json = require 'utils.json'
 	local output = MODULE.Storage[URL]
 	if output == '' then
-		output = RunBrowserScript(MODULE.RootURL .. URL, GetPageFetchScript())
+		output = RequestPage(URL, function(is_headless)
+			return GetPageFetchScript(is_headless)
+		end)
 		if not json.decode(output).error then
 			MODULE.Storage[URL] = output
 		end
@@ -760,7 +924,7 @@ function Init()
 	local m = NewWebsiteModule()
 	m.ID                       = '88a001d7619244ef98d13ecd869b8e64'
 	m.Name                     = 'Comix'
-	m.RootURL                  = 'https://comix.to'
+	m.RootURL                  = table.concat(DOMAINS, ' ')
 	m.Category                 = 'English'
 	m.OnGetDirectoryPageNumber = 'GetDirectoryPageNumber'
 	m.OnGetNameAndLink         = 'GetNameAndLink'
@@ -775,11 +939,15 @@ function Init()
 	local slang = fmd.SelectedLanguage
 	local translations = {
 		['en'] = {
+			['domain'] = 'Domain',
+			['autodomain'] = 'Auto',
 			['showbrowser'] = 'Show the browser window while loading pages',
 			['showscangroup'] = 'Show scanlation group',
 			['deduplicatechapters'] = 'Deduplicate chapters (prefer official chapters, followed by the highest-voted or most recent)'
 		},
 		['id_ID'] = {
+			['domain'] = 'Domain',
+			['autodomain'] = 'Otomatis',
 			['showbrowser'] = 'Tampilkan jendela peramban saat memuat halaman',
 			['showscangroup'] = 'Tampilkan grup scanlation',
 			['deduplicatechapters'] = 'Hapus bab ganda (utamakan bab resmi, diikuti oleh yang paling banyak mendapat suara atau terbaru)'
@@ -789,4 +957,10 @@ function Init()
 	m.AddOptionCheckBox('showbrowser', lang.showbrowser, false)
 	m.AddOptionCheckBox('showscangroup', lang.showscangroup, false)
 	m.AddOptionCheckBox('deduplicatechapters', lang.deduplicatechapters, false)
+
+	local domainitems = { lang.autodomain }
+	for i = 1, #DOMAINS do
+		domainitems[#domainitems + 1] = DOMAINS[i]:gsub('^https?://', '')
+	end
+	m.AddOptionComboBox('domain', lang.domain, table.concat(domainitems, '\r\n'), 0)
 end

@@ -1,5 +1,5 @@
 ----------------------------------------------------------------------------------------------------
--- Local Constants
+-- Module Constants
 ----------------------------------------------------------------------------------------------------
 
 local DirectoryPages = {'Yaoi', 'Comedy', 'Shounen Ai', 'Shoujo', 'Yuri', 'Josei', 'Fantasy', 'School%20Life',
@@ -23,78 +23,6 @@ local function SoJsonV4Deobfuscator(obfuscated_js)
 	end
 
 	return result
-end
-
--- Unscramble the decrypted image list string.
-local function UnscrambleImageList(image_list_str, deobfuscated_js)
-	local key_locations = {}
-	for loc in deobfuscated_js:gmatch('str%.charAt%s*%(%s*(%d+)%s*%)') do
-		table.insert(key_locations, tonumber(loc) + 1)
-	end
-
-	local unique_locations = {}
-	local seen = {}
-	for _, v in ipairs(key_locations) do
-		if not seen[v] then
-			table.insert(unique_locations, v)
-			seen[v] = true
-		end
-	end
-
-	if #unique_locations == 0 then return image_list_str end
-
-	local unscramble_key = {}
-	for _, loc in ipairs(unique_locations) do
-		local digit = tonumber(image_list_str:sub(loc, loc))
-		if digit == nil then
-			return image_list_str
-		end
-		table.insert(unscramble_key, digit)
-	end
-
-	local imgListTable = {}
-	for i = 1, #image_list_str do
-		table.insert(imgListTable, image_list_str:sub(i, i))
-	end
-
-	local locations_to_remove = {}
-	for _, loc in ipairs(unique_locations) do
-		locations_to_remove[loc] = true
-	end
-
-	local cleanedImgListTable = {}
-	for i = 1, #imgListTable do
-		if not locations_to_remove[i] then
-			table.insert(cleanedImgListTable, imgListTable[i])
-		end
-	end
-
-	local cleanedImgList = table.concat(cleanedImgListTable)
-	
-	return StringUnscramble(cleanedImgList, unscramble_key)
-end
-
--- Reorder a scrambled string based on an embedded key.
-local function StringUnscramble(scrambled_str, keys)
-	local s_table = {}
-	for i = 1, #scrambled_str do
-		table.insert(s_table, scrambled_str:sub(i, i))
-	end
-
-	for j = #keys, 1, -1 do
-		local key_val = keys[j]
-		for i = #s_table, key_val + 1, -1 do
-			if (i - 1) % 2 ~= 0 then
-				local idx1 = i - key_val
-				local idx2 = i
-				local temp = s_table[idx1]
-				s_table[idx1] = s_table[idx2]
-				s_table[idx2] = temp
-			end
-		end
-	end
-
-	return table.concat(s_table)
 end
 
 -- Generate the dynamic image descrambling key.
@@ -218,15 +146,14 @@ function GetPageNumber()
 					padding: CryptoJS.pad.ZeroPadding
 				}
 			);
-			
+
 			return decrypted.toString(CryptoJS.enc.Utf8);
 		}
 
 		decryptData('%s', '%s', '%s');
 	]], imgsrc_b64, key, iv)
 
-	local decrypted_image_list = duktape.ExecJS(decryption_script)
-	local final_image_list = UnscrambleImageList(decrypted_image_list, deobfuscated_js)
+	local final_image_list = duktape.ExecJS(decryption_script)
 	local cols = deobfuscated_js:match('var%s*widthnum%s*=%s*heightnum%s*=%s*(%d+);') or '0'
 
 	for image_url in final_image_list:gmatch('([^,]+)') do
@@ -253,7 +180,7 @@ function DownloadImage()
 
 		local puzzle = require 'fmd.imagepuzzle'.Create(cols, cols)
 		local key_array = {}
-		for val in desckey:gmatch('([^a]+)') do
+		for val in (desckey .. 'a'):gmatch('([^a]*)a') do
 			table.insert(key_array, tonumber(val) or 0)
 		end
 

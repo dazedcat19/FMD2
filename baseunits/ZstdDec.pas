@@ -10,7 +10,7 @@ uses
 var
   ZstdLibHandle: TLibHandle = 0;
   DLLZstdName: String = {$IFDEF WINDOWS} 'libzstd.dll' {$ELSE} 
-                        {$IFDEF DARWIN} 'libzstd.dylib' {$ELSE} 'libzstd.so' {$ENDIF} {$ENDIF};
+                        {$IFDEF DARWIN} 'libzstd.dylib' {$ELSE} 'libzstd.so.1' {$ENDIF} {$ENDIF};
 
 function IsZstdModuleLoaded: Boolean;
 procedure InitZstdModule;
@@ -55,7 +55,7 @@ var
   zstdLibLoaded: Boolean = False;
 
 resourcestring
-  SErrLoadFailed = 'Can not load Zstd codec library "%s". Check your installation.';
+  SErrLoadFailed = 'Can not load Zstd compression library "%s". Check your installation.';
 
 function IsZstdModuleLoaded: Boolean;
 begin
@@ -76,6 +76,19 @@ begin
         pZSTD_decompressStream := TZSTD_decompressStream(GetProcAddress(ZstdLibHandle, 'ZSTD_decompressStream'));
         pZSTD_isError := TZSTD_isError(GetProcAddress(ZstdLibHandle, 'ZSTD_isError'));
         pZSTD_versionNumber := TZSTD_versionNumber(GetProcAddress(ZstdLibHandle, 'ZSTD_versionNumber'));
+        if not (Assigned(pZSTD_createDStream) and Assigned(pZSTD_freeDStream) and
+                Assigned(pZSTD_initDStream) and Assigned(pZSTD_decompressStream) and
+                Assigned(pZSTD_isError)) then begin
+          pZSTD_createDStream := nil;
+          pZSTD_freeDStream := nil;
+          pZSTD_initDStream := nil;
+          pZSTD_decompressStream := nil;
+          pZSTD_isError := nil;
+          pZSTD_versionNumber := nil;
+          FreeLibrary(ZstdLibHandle);
+          ZstdLibHandle := 0;
+          raise EInOutError.CreateFmt(SErrLoadFailed, [DLLZstdName]);
+        end;
         zstdLibLoaded := True;
       end else
         raise EInOutError.CreateFmt(SErrLoadFailed, [DLLZstdName]);
@@ -121,6 +134,7 @@ end;
 
 const
   BUFFER_SIZE = 131072;
+  MAX_OUTPUT_SIZE = 256 * 1024 * 1024;
 
 function ZstdDecodeStream(inStream, outStream: TMemoryStream): Boolean;
 var
@@ -149,21 +163,24 @@ begin
 
     SetLength(BufferOut, BUFFER_SIZE);
 
-    while Input.pos < Input.size do
-    begin
+    Ret := 1;
+    repeat
       Output.dst := @BufferOut[0];
       Output.size := BUFFER_SIZE;
       Output.pos := 0;
 
       Ret := pZSTD_decompressStream(DStream, @Output, @Input);
-      
+
       if pZSTD_isError(Ret) <> 0 then Exit;
 
       if Output.pos > 0 then
       begin
         outStream.Write(BufferOut[0], Output.pos);
+        if outStream.Size > MAX_OUTPUT_SIZE then Exit;
       end;
-    end;
+    until (Input.pos >= Input.size) and (Output.pos < Output.size);
+
+    if Ret <> 0 then Exit;
 
     Result := True;
     inStream.Position := 0;

@@ -91,13 +91,14 @@ begin
 
     duk_push_lstring(ctx, PAnsiChar(text), Length(text));
     r := duk_peval(ctx);
-    s := duk_safe_to_string(ctx, -1);
-    if r <> DUK_ERR_NONE then raise Exception.Create('Duktape error: ' + s)
-    else
+    if r <> DUK_EXEC_SUCCESS then
     begin
-      if s <> 'undefined' then
-        Result := s;
+      s := duk_safe_to_stacktrace(ctx, -1);
+      raise Exception.Create('Duktape error: ' + s);
     end;
+    s := duk_safe_to_string(ctx, -1);
+    if s <> 'undefined' then
+      Result := s;
   finally
     duk_destroy_heap(ctx);
   end;
@@ -153,4 +154,3 @@ finalization
   modules.Free;
 
 end.
-
