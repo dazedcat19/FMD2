@@ -116,9 +116,9 @@ end;
 function TImagePatch.Apply(input, output: TStream): Boolean;
 var
   data: String;
-  base, patch: TMemBitmap;
+  base, patch, scaled: TMemBitmap;
   isJpeg, dummy: Boolean;
-  i, dx, dy: Integer;
+  i, dx, dy, boxw, boxh: Integer;
   jw: TFPWriterJPEG;
   pw: TFPWriterPNG;
 begin
@@ -147,11 +147,21 @@ begin
         Logger.SendError(Self.ClassName + '.Apply: could not decode patch #' + IntToStr(i));
         Continue;
       end;
+      scaled := nil;
       try
         dx := Round(base.Width * FItems[i].Left / 100);
         dy := Round(base.Height * FItems[i].Top / 100);
-        base.PutImage(dx, dy, patch, dmSet);
-            finally
+        boxw := Round(base.Width * FItems[i].Width / 100);
+        boxh := Round(base.Height * FItems[i].Height / 100);
+        if (boxw > 0) and (boxh > 0) and ((boxw <> patch.Width) or (boxh <> patch.Height)) then
+        begin
+          scaled := patch.Resample(boxw, boxh);
+          base.PutImage(dx, dy, scaled, dmSet);
+        end
+        else
+          base.PutImage(dx, dy, patch, dmSet);
+      finally
+        scaled.Free;
         patch.Free;
       end;
     end;

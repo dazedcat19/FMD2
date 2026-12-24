@@ -2643,7 +2643,9 @@ replacement images ("patches") over it. It decodes the page (JPG/PNG/WebP),
 pastes each patch at its position, and writes the result — no external tool
 needed. Patch rectangles are given in **percent** of the page size (like CSS
 `left` / `top` / `width` / `height`), so one patch list works at any
-resolution.
+resolution. Patches are **stretched to their rectangle** when their native
+size differs from it, mirroring what the site readers do in the browser
+(some sites ship half-resolution tiles and scale them with CSS).
 
 **Constructors:**
 
@@ -2677,7 +2679,7 @@ function DownloadImage()
     local list = GetPatchesForFile(json, file)   -- module-side: { {left, top, width, height, base64}, ... }
     if #list > 0 then
         local patch = require 'fmd.imagepatch'.Create()
-        patch.JpegQuality = 90
+        patch.JpegQuality = 85
         for _, p in ipairs(list) do
             patch.Add(p[1], p[2], p[3], p[4], p[5])
         end
@@ -2689,9 +2691,13 @@ end
 
 > [!NOTE]
 > - Positions are rounded to whole pixels: `x = round(imageWidth * left / 100)`,
->   `y = round(imageHeight * top / 100)`. Patches are pasted **as they are** —
->   no scaling and no alpha blending — so the patch should already have the
->   exact size of its region.
+>   `y = round(imageHeight * top / 100)`.
+> - Each patch is **scaled to its rectangle**: when the patch's native size
+>   differs from `round(imageWidth * width / 100)` ×
+>   `round(imageHeight * height / 100)`, it is resampled (bilinear, via
+>   `TMemBitmap.Resample`, which handles up-, down- and mixed-axis scaling)
+>   before being pasted. Patches that already match the rectangle are pasted
+>   **as they are** — no alpha blending.
 > - Patches that extend past the image edge are clipped.
 > - Patches are pasted in the order they were added; later ones overwrite
 >   earlier ones.
