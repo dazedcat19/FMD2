@@ -350,13 +350,64 @@ local function LoadKeyOverrides()
 	end
 end
 
+local BASE64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'
+
+local DECRYPT_JS = [[
+'use strict';
+const fs = require('fs');
+const crypto = require('crypto');
+const zlib = require('zlib');
+try {
+  const raw = fs.readFileSync(process.argv[2]);
+  const d = crypto.createDecipheriv('aes-256-gcm', Buffer.from(process.argv[3], 'hex'), raw.subarray(0, 12));
+  d.setAuthTag(raw.subarray(raw.length - 16));
+  const dec = Buffer.concat([d.update(raw.subarray(12, raw.length - 16)), d.final()]);
+  process.stdout.write(zlib.inflateRawSync(dec));
+} catch (e) {
+  process.stderr.write(e.message);
+  process.exit(1);
+}
+]]
+
+local function HexToStr(hex)
+	return (hex:gsub('..', function(cc)
+		return string.char(tonumber(cc, 16))
+	end))
+end
+
+local function EncodeBase64URL(data)
+	if crypto.EncodeBase64URL then
+		return crypto.EncodeBase64URL(data)
+	end
+	return (((data:gsub('.', function(x)
+		local r, bits = '', x:byte()
+		for i = 8, 1, -1 do
+			r = r .. (bits % 2 ^ i - bits % 2 ^ (i - 1) > 0 and '1' or '0')
+		end
+		return r
+	end) .. '0000'):gsub('%d%d%d?%d?%d?%d?', function(x)
+		if (#x < 6) then return '' end
+		local c = 0
+		for i = 1, 6 do
+			c = c + (x:sub(i, i) == '1' and 2 ^ (6 - i) or 0)
+		end
+		return BASE64:sub(c + 1, c + 1)
+	end) .. ({ '', '==', '=' })[#data % 3 + 1]):gsub('%+', '-'):gsub('/', '_'):gsub('=+$', ''))
+end
+
 local function GenerateVRF(path)
 	local key_hex = MODULE.Storage['mf_vrf_key']
 	local prefix = MODULE.Storage['mf_vrf_prefix']
 	if key_hex == '' or prefix == '' then return nil end
 	local segment = ToBase36(math.floor(os.time() / 600))
-	local mac = crypto.HMAC_SHA256(segment .. '\n' .. path, crypto.HexToStr(key_hex))
-	return prefix .. '.' .. segment .. '.' .. crypto.EncodeBase64URL(mac:sub(1, 12))
+	local msg = segment .. '\n' .. path
+	local mac
+	if crypto.HMAC_SHA256 then
+		mac = crypto.HMAC_SHA256(msg, crypto.HexToStr(key_hex))
+	else
+		mac = HexToStr(require 'utils.sha256'.hmac_sha256(HexToStr(key_hex), msg))
+	end
+	return prefix .. '.' .. segment .. '.' .. EncodeBase64URL(mac:sub(1, 12))
 end
 
 local function RequestAPI(path)
@@ -371,38 +422,51 @@ local function RequestAPI(path)
 
 	if not HTTP.GET(u) then return nil end
 
-	local data = HTTP.Document.ToString()
-
-	if Trim(HTTP.Headers.Values['x-enc']) ~= '1' then return data end
-
-	if data == '' or data:sub(1, 1) == '{' then
+	if HTTP.ResultCode == 403 or HTTP.ResultCode == 401 then
 		keys_failed = true
 		return nil
 	end
+
+	if Trim(HTTP.Headers.Values['x-enc']) ~= '1' then return HTTP.Document.ToString() end
 
 	local api_key_hex = MODULE.Storage['mf_api_key']
 	if api_key_hex == '' then
 		keys_failed = true
 		return nil
 	end
-	local iv = data:sub(1, 12)
-	local plain = crypto.AESDecryptGCM(data:sub(13), crypto.HexToStr(api_key_hex), iv)
-	if plain == '' then
+
+	local ok_gz, gzip = pcall(require, 'fmd.gzip')
+	if crypto.AESDecryptGCM and ok_gz and gzip and gzip.Inflate then
+		local data = HTTP.Document.ToString()
+		if data == '' or data:sub(1, 1) == '{' then
+			keys_failed = true
+			return nil
+		end
+		local iv = data:sub(1, 12)
+		local plain = crypto.AESDecryptGCM(data:sub(13), crypto.HexToStr(api_key_hex), iv)
+		if plain == '' then
+			keys_failed = true
+			return nil
+		end
+		return gzip.Inflate(plain)
+	end
+
+	local bin_path = string.format('lua/utils/npm/mf_enc_%d_%d_%d.bin', os.time(), math.floor(os.clock() * 1000000), math.random(100000, 999999))
+	HTTP.Document.SaveToFile(bin_path)
+	local out = require 'utils.nodejs'.run_script(DECRYPT_JS, bin_path, api_key_hex)
+	os.remove(bin_path)
+	if not out or out == '' or out:sub(1, 6) == 'Error:' then
 		keys_failed = true
 		return nil
 	end
-
-	return require 'fmd.gzip'.Inflate(plain)
+	return out
 end
 
 local function APIQuery(path)
-	local rev = tonumber(require 'fmd.env'.Revision)
-	if rev < 7052 then
-		print('Require FMD2 revision 7052 and later')
-		print('Revision ' .. rev .. ' detected')
-		return nil
-	end
 	local json = RequestAPI(path)
+	if not json and keys_failed then
+		json = RequestAPI(path)
+	end
 	if not json then return nil end
 	return CreateTXQuery(crypto.HTMLEncode(json))
 end
