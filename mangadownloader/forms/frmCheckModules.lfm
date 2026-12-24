@@ -81,7 +81,7 @@ object FormCheckModules: TFormCheckModules
     Colors.FocusedSelectionBorderColor = clHotLight
     Colors.SelectionRectangleBorderColor = clHotLight
     Colors.UnfocusedSelectionBorderColor = clBtnShadow
-    Header.AutoSizeIndex = 0
+    Header.AutoSizeIndex = 6
     Header.Columns = <
       item
         MinWidth = 25
@@ -92,12 +92,12 @@ object FormCheckModules: TFormCheckModules
       item
         Position = 1
         Text = 'Module Name'
-        Width = 180
+        Width = 170
       end
       item
         Position = 2
         Text = 'Filename'
-        Width = 180
+        Width = 170
       end
       item
         Position = 3
@@ -112,16 +112,16 @@ object FormCheckModules: TFormCheckModules
       item
         Position = 5
         Text = 'Status'
-        Width = 250
+        Width = 175
       end
       item
         Position = 6
         Text = 'Details'
-        Width = 250
+        Width = 190
       end>
     Header.DefaultHeight = 17
     Header.Height = 23
-    Header.Options = [hoColumnResize, hoDrag, hoShowSortGlyphs, hoVisible]
+    Header.Options = [hoAutoResize, hoColumnResize, hoDrag, hoShowSortGlyphs, hoVisible]
     TabOrder = 1
     TreeOptions.AutoOptions = [toAutoDropExpand, toAutoScrollOnExpand, toAutoTristateTracking, toDisableAutoscrollOnFocus]
     TreeOptions.MiscOptions = [toAcceptOLEDrop, toCheckSupport, toFullRepaintOnResize, toInitOnSave, toToggleOnDblClick, toWheelPanning, toEditOnClick]

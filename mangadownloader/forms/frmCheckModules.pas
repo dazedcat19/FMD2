@@ -9,8 +9,8 @@ uses
   ComCtrls, Buttons, uCustomControls, WebsiteModules, LuaMangaInfo,
   LuaMangaCheck, LuaHTTPSend, LuaWebsiteModuleHandler, LuaWebsiteModules, uData,
   LuaUtils, uBaseUnit, uDownloadsManager, LuaDownloadTask, httpsendthread,
-  StrUtils, frmCustomMessageDlg, frmCustomColor, StatusBarDownload, FMDOptions,
-  VirtualTrees,
+  BaseThread, StrUtils, frmCustomMessageDlg, frmCustomColor, StatusBarDownload,
+  FMDOptions, VirtualTrees,
   {$ifdef luajit}lua{$else}{$ifdef lua54}lua54{$else}lua53{$endif}{$endif};
 
 type
@@ -24,7 +24,9 @@ type
 
   // Per-node data stored in vtModules. Status/Details are mutable and get
   // updated live while a check is running (unlike the other MangaCheck
-  // fields, which are static once the module is scanned).
+  // fields, which are static once the module is scanned - the two fields a
+  // check does touch, ChapterURL and TestToCheck, are only ever assigned
+  // on the main thread via Synchronize, never directly by a worker).
   TModuleNodeData = record
     MangaCheck: TMangaInformation;
     Status: String;
@@ -142,6 +144,9 @@ type
     FForm: TFormCheckModules;
     FQueueItems: TModuleCheckQueueItems;
     FQueuePos: LongInt; // next queue slot to hand out, advanced via InterLockedIncrement
+    FTotalToCheck: Integer; // total test count, snapshotted once in BuildQueue
+    FWorkers: array of TModuleCheckWorkerThread;
+    FSavedCustomTerminate: TNotifyEvent;
     FProgressNode: PVirtualNode;
     FProgressStatus: string;
     FProgressDetails: string;
@@ -151,6 +156,8 @@ type
     PFailCount: PInteger; // Pointer to the integer
     procedure SyncProgress;
     procedure SyncComplete;
+    procedure SyncBuildQueue;
+    procedure TerminateWorkers(Sender: TObject);
     procedure BuildQueue;
     function GetNextQueueItem(out AItem: TModuleCheckQueueItem): Boolean;
     procedure UpdateOverallProgress;
@@ -158,8 +165,8 @@ type
     procedure Execute; override;
   public
     constructor Create(AForm: TFormCheckModules);
-    procedure LinkVariable(ACheckedCountPtr, ASuccessCountPtr,
-      AFailCountPtr: PInteger);
+    procedure AddDynamicTest;
+    property TotalToCheck: Integer read FTotalToCheck;
   end;
 
   { TModuleCheckWorkerThread }
@@ -168,7 +175,7 @@ type
   // workers run concurrently, one per "max number of background load
   // threads" option, each with its own Lua state (threadvar-based) and
   // its own HTTP connection, so they don't interfere with one another.
-  TModuleCheckWorkerThread = class(TThread)
+  TModuleCheckWorkerThread = class(TBaseThread)
   private
     FOwner: TModuleCheckThread;
     FForm: TFormCheckModules;
@@ -176,8 +183,11 @@ type
     FProgressStatus: string;
     FProgressDetails: string;
     FProgressMsg: string;
+    FSyncMangaCheck: TMangaInformation;
+    FSyncChapterURL: string;
     procedure SyncProgress;
     procedure CallUpdateProgress;
+    procedure SyncApplyFirstChapter;
     procedure CheckOneModule(ANode: PVirtualNode;
       const AMangaCheck: TMangaInformation);
   protected
@@ -217,6 +227,7 @@ end;
 procedure TModuleScanThread.SyncComplete;
 begin
   FForm.OnScanComplete(Self);
+  FForm.SortvtModules(1);
 end;
 
 procedure TModuleScanThread.Execute;
@@ -341,7 +352,6 @@ begin
     end;
   finally
     Synchronize(@SyncComplete);
-    FForm.SortvtModules(1);
   end;
 end;
 
@@ -349,10 +359,34 @@ end;
 
 constructor TModuleCheckThread.Create(AForm: TFormCheckModules);
 begin
-  inherited Create(False, frmMain.MainForm, AForm.imlCheckModules, 16);
+  inherited Create(True, frmMain.MainForm, AForm.imlCheckModules, 16);
   FForm := AForm;
   FQueuePos := 0;
+  FTotalToCheck := 0;
+  PCheckedCount := @AForm.FCheckedCount;
+  PSuccessCount := @AForm.FSuccessCount;
+  PFailCount := @AForm.FFailCount;
+  FSavedCustomTerminate := OnCustomTerminate;
+  OnCustomTerminate := @TerminateWorkers;
   FreeOnTerminate := True;
+end;
+
+procedure TModuleCheckThread.SyncBuildQueue;
+begin
+  BuildQueue;
+end;
+
+procedure TModuleCheckThread.TerminateWorkers(Sender: TObject);
+var
+  i: Integer;
+begin
+  for i := 0 to Length(FWorkers) - 1 do
+  begin
+    if Assigned(FWorkers[i]) then
+      FWorkers[i].Terminate;
+  end;
+  if Assigned(FSavedCustomTerminate) then
+    FSavedCustomTerminate(Sender);
 end;
 
 procedure TModuleCheckThread.SyncProgress;
@@ -367,19 +401,11 @@ begin
   FForm.OnCheckComplete(Self);
 end;
 
-procedure TModuleCheckThread.LinkVariable(ACheckedCountPtr,
-  ASuccessCountPtr, AFailCountPtr: PInteger);
-begin
-  // Store the address
-  PCheckedCount := ACheckedCountPtr;
-  PSuccessCount := ASuccessCountPtr;
-  PFailCount := AFailCountPtr;
-end;
-
-// Builds the snapshot of checked modules to test. Runs once, synchronously,
-// at the very start of Execute (i.e. before any worker thread exists), so
-// it's the only place this thread touches vtModules directly -
-// exactly like the previous single-threaded implementation did.
+// Builds the snapshot of checked modules to test. Runs once, on the main
+// thread (via SyncBuildQueue), at the very start of Execute and before any
+// worker thread exists. The total test count is summed here too, so the
+// progress bar denominator can never diverge from the queue contents for
+// the rest of the run.
 procedure TModuleCheckThread.BuildQueue;
 var
   n: Integer;
@@ -387,20 +413,28 @@ var
   Data: PModuleNodeData;
 begin
   n := 0;
+  FTotalToCheck := 0;
   SetLength(FQueueItems, Integer(FForm.vtModules.TotalCount));
   Node := FForm.vtModules.GetFirst();
   while Assigned(Node) do
   begin
-    if Node^.CheckState = csCheckedNormal then
+    if (Node^.CheckState = csCheckedNormal) and
+       not (vsFiltered in Node^.States) then
     begin
       Data := FForm.vtModules.GetNodeData(Node);
       FQueueItems[n].Node := Node;
       FQueueItems[n].MangaCheck := Data^.MangaCheck;
+      FTotalToCheck := FTotalToCheck + Data^.MangaCheck.MangaCheck.TestToCheck;
       Inc(n);
     end;
     Node := FForm.vtModules.GetNext(Node);
   end;
   SetLength(FQueueItems, n);
+end;
+
+procedure TModuleCheckThread.AddDynamicTest;
+begin
+  InterLockedIncrement(FTotalToCheck);
 end;
 
 // Thread-safe, lock-free queue claim: each worker calls this to grab the
@@ -423,29 +457,14 @@ begin
   end;
 end;
 
-// Recomputes the running totals and repaints the floating progress bar /
-// status text owned by this thread (inherited from TStatusBarDownload).
-// Always called from the main thread (either directly from this thread's
-// own Synchronize, or from a worker thread's Synchronize), so it's safe
-// for it to touch vtModules.
+// Repaints the floating progress bar / status text owned by this thread
+// (inherited from TStatusBarDownload). Always called from the main thread
+// (either directly from this thread's own Synchronize, or from a worker
+// thread's Synchronize). Uses only the totals snapshotted in BuildQueue,
+// so it never walks vtModules and stays consistent with the queue for the
+// whole run - no full tree scan per progress update any more.
 procedure TModuleCheckThread.UpdateOverallProgress;
-var
-  TotalToCheck: Integer;
-  Node: PVirtualNode;
-  Data: PModuleNodeData;
 begin
-  TotalToCheck := 0;
-  Node := FForm.vtModules.GetFirst();
-  while Assigned(Node) do
-  begin
-    if Node^.CheckState = csCheckedNormal then
-    begin
-      Data := FForm.vtModules.GetNodeData(Node);
-      TotalToCheck := TotalToCheck + Data^.MangaCheck.MangaCheck.TestToCheck;
-    end;
-    Node := FForm.vtModules.GetNext(Node);
-  end;
-
   UpdateProgressBar(PCheckedCount^, TotalToCheck);
   UpdateStatusText(Format('Checking: %d/%d (Success: %d, Failed: %d)',
   [PCheckedCount^, TotalToCheck, PSuccessCount^, PFailCount^]));
@@ -454,10 +473,9 @@ end;
 procedure TModuleCheckThread.Execute;
 var
   i, MaxThreads, NumToSpawn: Integer;
-  Workers: array of TModuleCheckWorkerThread;
 begin
   try
-    BuildQueue;
+    Synchronize(@SyncBuildQueue);
     FQueuePos := 0;
 
     FProgressMsg := '=== Starting Integrity Check ===';
@@ -486,20 +504,27 @@ begin
       NumToSpawn := Length(FQueueItems);
     end;
 
-    SetLength(Workers, NumToSpawn);
-    for i := 0 to NumToSpawn - 1 do
-    begin
-      Workers[i] := TModuleCheckWorkerThread.Create(Self, FForm);
-    end;
-
-    // Wait for every worker to drain the queue (or to notice that this
-    // thread was terminated and stop early). WaitFor pumps this thread's
-    // Synchronize queue while it waits, so it won't deadlock against the
-    // workers' own Synchronize calls.
-    for i := 0 to NumToSpawn - 1 do
-    begin
-      Workers[i].WaitFor;
-      Workers[i].Free;
+    SetLength(FWorkers, NumToSpawn);
+    try
+      for i := 0 to NumToSpawn - 1 do
+      begin
+        FWorkers[i] := TModuleCheckWorkerThread.Create(Self, FForm);
+        FWorkers[i].Start;
+      end;
+    finally
+      // Wait for every worker to drain the queue (or to notice that this
+      // thread was terminated and stop early). WaitFor pumps this thread's
+      // Synchronize queue while it waits, so it won't deadlock against the
+      // workers' own Synchronize calls.
+      for i := 0 to NumToSpawn - 1 do
+      begin
+        if Assigned(FWorkers[i]) then
+        begin
+          FWorkers[i].WaitFor;
+          TThread.RemoveQueuedEvents(FWorkers[i]);
+          FWorkers[i].Free;
+        end;
+      end;
     end;
 
     if not Terminated then
@@ -526,7 +551,8 @@ constructor TModuleCheckWorkerThread.Create(AOwner: TModuleCheckThread;
 begin
   FOwner := AOwner;
   FForm := AForm;
-  inherited Create(False);
+  inherited Create(True);
+  FreeOnTerminate := False;
 end;
 
 procedure TModuleCheckWorkerThread.SyncProgress;
@@ -541,16 +567,33 @@ begin
   FForm.UpdateProgress;
 end;
 
+procedure TModuleCheckWorkerThread.SyncApplyFirstChapter;
+begin
+  FSyncMangaCheck.MangaCheck.ChapterURL := FSyncChapterURL;
+  Inc(FSyncMangaCheck.MangaCheck.TestToCheck);
+  FOwner.AddDynamicTest;
+end;
+
 procedure TModuleCheckWorkerThread.CheckOneModule(ANode: PVirtualNode;
   const AMangaCheck: TMangaInformation);
 var
+  ModuleCheck: TModuleContainer;
   GetInfoResult, GetPageResult: TTestResult;
   Details, ExtraDetails: string;
   AllTestsPassed: Boolean;
+  HTTPOwned: Boolean;
 begin
   if AMangaCheck = nil then
   begin
     Exit;
+  end;
+
+  ModuleCheck := Modules.LocateModule(AMangaCheck.MangaCheck.ModuleID);
+  HTTPOwned := ModuleCheck <> nil;
+  if HTTPOwned then
+  begin
+    AMangaCheck.HTTP.Free;
+    AMangaCheck.HTTP := ModuleCheck.CreateHTTP(Self);
   end;
 
   Details := '';
@@ -565,6 +608,7 @@ begin
   Synchronize(@SyncProgress);
 
   try
+    try
     // Test GetInfo if MangaURL exists
     if AMangaCheck.MangaCheck.MangaURL <> '' then
     begin
@@ -675,9 +719,10 @@ begin
         begin
           FProgressMsg := '  No chapter link provided,'
           + ' using first chapter link';
-          AMangaCheck.MangaCheck.ChapterURL := GetInfoResult.Data;
+          FSyncMangaCheck := AMangaCheck;
+          FSyncChapterURL := GetInfoResult.Data;
+          Synchronize(@SyncApplyFirstChapter);
           FProgressNode := nil;
-          Inc(AMangaCheck.MangaCheck.TestToCheck);
           Synchronize(@SyncProgress);
           FProgressNode := ANode;
         end;
@@ -766,6 +811,14 @@ begin
       InterLockedIncrement(FOwner.PCheckedCount^);
       Queue(@CallUpdateProgress);
       Synchronize(@SyncProgress);
+    end;
+  end;
+  finally
+    if HTTPOwned then
+    begin
+      AMangaCheck.HTTP.Free;
+      AMangaCheck.HTTP := THTTPSendThread.Create;
+      ModuleCheck.PrepareHTTP(AMangaCheck.HTTP);
     end;
   end;
 end;
@@ -1087,26 +1140,29 @@ begin
   Node := vtModules.GetFirst();
   while Assigned(Node) do
   begin
-    if AInverse then
+    if not (vsFiltered in Node^.States) then
     begin
-      if Node^.CheckState = csCheckedNormal then
+      if AInverse then
       begin
-        Node^.CheckState := csUncheckedNormal
+        if Node^.CheckState = csCheckedNormal then
+        begin
+          Node^.CheckState := csUncheckedNormal
+        end
+        else
+        begin
+          Node^.CheckState := csCheckedNormal;
+        end;
       end
       else
       begin
-        Node^.CheckState := csCheckedNormal;
-      end;
-    end
-    else
-    begin
-      if AChecked then
-      begin
-        Node^.CheckState := csCheckedNormal
-      end
-      else
-      begin
-        Node^.CheckState := csUncheckedNormal;
+        if AChecked then
+        begin
+          Node^.CheckState := csCheckedNormal
+        end
+        else
+        begin
+          Node^.CheckState := csUncheckedNormal;
+        end;
       end;
     end;
     Node := vtModules.GetNext(Node);
@@ -1154,8 +1210,6 @@ begin
   EnableStopCheck(True);
 
   FCheckThread := TModuleCheckThread.Create(Self);
-  FCheckThread.LinkVariable(@Self.FCheckedCount,
-  @Self.FSuccessCount, @Self.FFailCount);
   FCheckThread.Start;
 end;
 
@@ -1175,9 +1229,13 @@ end;
 
 procedure TFormCheckModules.UpdateProgress;
 begin
-  // Progress bar is handled by TStatusBarDownload base class
-  StatusBar.SimpleText := Format('Checking: %d/%d (Success: %d, Failed: %d)',
-  [FCheckedCount, CalcTotalToCheck, FSuccessCount, FFailCount]);
+  // Progress bar is handled by TStatusBarDownload base class.
+  if Assigned(FCheckThread) then
+    StatusBar.SimpleText := Format('Checking: %d/%d (Success: %d, Failed: %d)',
+      [FCheckedCount, FCheckThread.TotalToCheck, FSuccessCount, FFailCount])
+  else
+    StatusBar.SimpleText := Format('Checking: %d/%d (Success: %d, Failed: %d)',
+      [FCheckedCount, CalcTotalToCheck, FSuccessCount, FFailCount]);
 end;
 
 procedure TFormCheckModules.OnCheckComplete(Sender: TObject);
@@ -1205,7 +1263,8 @@ begin
   Node := vtModules.GetFirst();
   while Assigned(Node) do
   begin
-    if Node^.CheckState = csCheckedNormal then
+    if (Node^.CheckState = csCheckedNormal) and
+       not (vsFiltered in Node^.States) then
     begin
       Data := vtModules.GetNodeData(Node);
       Result := Result + Data^.MangaCheck.MangaCheck.TestToCheck;
@@ -1220,7 +1279,6 @@ var
   L: TLuaWebsiteModuleHandler;
   ModuleCheck: TModuleContainer;
   ChapterIndex, i: Integer;
-  http: THTTPSendThread;
 begin
   Result.Success := False;
   Result.Message := 'Unknown error';
@@ -1238,13 +1296,12 @@ begin
   try
     with TLuaWebsiteModule(ModuleCheck.LuaModule) do
     begin
-      http := ModuleCheck.CreateHTTP();
       L := GetLuaWebsiteModuleHandler(ModuleCheck);
       luaPushStringGlobal(L.Handle, 'URL', AMangaCheck.MangaCheck.MangaURL);
       LuaPushNetStatus(L.Handle);
 
       L.LoadObject('MANGAINFO', AMangaCheck.MangaInfo, @luaMangaInfoAddMetaTable);
-      L.LoadObject('HTTP', http, @luaHTTPSendThreadAddMetaTable);
+      L.LoadObject('HTTP', AMangaCheck.HTTP, @luaHTTPSendThreadAddMetaTable);
 
       L.CallFunction(OnGetInfo);
 
@@ -1340,7 +1397,6 @@ var
   L: TLuaWebsiteModuleHandler;
   ModuleCheck: TModuleContainer;
   ATaskContainer: TTaskContainer;
-  http: THTTPSendThread;
 begin
   Result.Success := False;
   Result.Message := 'Unknown error';
@@ -1356,14 +1412,13 @@ begin
   try
     with TLuaWebsiteModule(ModuleCheck.LuaModule) do
     begin
-      http := ModuleCheck.CreateHTTP();
       L := GetLuaWebsiteModuleHandler(ModuleCheck);
       luaPushStringGlobal(L.Handle, 'URL', AMangaCheck.MangaCheck.ChapterURL);
 
       ATaskContainer := TTaskContainer.Create;
 
       L.LoadObject('TASK', ATaskContainer, @luaDownloadTaskMetaTable);
-      L.LoadObject('HTTP', http, @luaHTTPSendThreadAddMetaTable);
+      L.LoadObject('HTTP', AMangaCheck.HTTP, @luaHTTPSendThreadAddMetaTable);
 
       L.CallFunction(OnGetPageNumber);
 
