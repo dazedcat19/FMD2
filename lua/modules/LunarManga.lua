@@ -6,7 +6,7 @@ function Init()
 	local m = NewWebsiteModule()
 	m.ID                       = '53f3ef3178db4c20a47b752d470c8d61'
 	m.Name                     = 'Lunar Manga'
-	m.RootURL                  = 'https://lunarx.cz'
+	m.RootURL                  = 'https://lunaranime.ru'
 	m.Category                 = 'English'
 	m.OnGetNameAndLink         = 'GetNameAndLink'
 	m.OnGetInfo                = 'GetInfo'
@@ -34,7 +34,7 @@ end
 -- Local Constants
 ----------------------------------------------------------------------------------------------------
 
-local API_URL = 'https://api.lunarx.cz/api/manga'
+local API_URL = 'https://api.lunaranime.ru/api/manga'
 local DirectoryPagination = '/search?'
 local Langs = {
 	{  nil, 'All' },
