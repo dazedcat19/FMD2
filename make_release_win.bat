@@ -95,13 +95,10 @@ XCOPY /E /C /F "%cdir%\%~1" "%odir%\%~1\"
 GOTO :EOF
 
 :getfileversion
-SET fname=%~1
-SET fname=%fname:\=\\%
+SET "fname=%~1"
 SET fver=0.0.0
 SET fverb=0.0.0.0
-FOR /F "Tokens=1* Delims==" %%A IN (
-    'WMIC DATAFILE WHERE "NAME='%fname%'" GET VERSION /VALUE 2^>Nul'
-) DO FOR /F "Tokens=*" %%C IN ("%%B") DO SET "fverb=%%C"
+FOR /F "usebackq delims=" %%A IN (`powershell -NoProfile -Command "$v = (Get-Item -LiteralPath $env:fname -ErrorAction Stop).VersionInfo; '{0}.{1}.{2}.{3}' -f $v.FileMajorPart, $v.FileMinorPart, $v.FileBuildPart, $v.FilePrivatePart" 2^>Nul`) DO SET "fverb=%%A"
 FOR /F "delims=. tokens=1-3" %%i IN ("%fverb%") DO SET fver=%%i.%%j.%%k
 GOTO :EOF
 
