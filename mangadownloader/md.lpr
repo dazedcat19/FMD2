@@ -26,6 +26,7 @@ var
   iDarkMode: Integer = 0;
   i: Integer;
   v: Integer;
+  Scheme: TDSColors;
   {$IFDEF DEBUGLEAKS}
   trcfile: String;
   {$ENDIF DEBUGLEAKS}
@@ -267,6 +268,9 @@ begin
   end;
 
   Application.Scaled := True;
+  Scheme := DefaultDark;
+  ApplyStyleOverrides(Scheme, bisScheme, mcmScheme, cbrsDefault, pmbNative, tssDefault);
+  ApplyMetaDarkStyle(Scheme);
   uMetaDarkStyle.ApplyMetaDarkStyle(DefaultDark);
   Application.Initialize;
   Application.CreateForm(TMainForm, MainForm);
