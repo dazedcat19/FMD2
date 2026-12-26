@@ -97,7 +97,6 @@ type
     function TestGetInfo(const AMangaCheck: TMangaInformation): TTestResult;
     function TestGetPageNumber(
       const AMangaCheck: TMangaInformation): TTestResult;
-    function MaybeFillPrefix(const Prefix, URL: String): String;
     procedure LogMessage(const AMsg: string);
     procedure EnableStopCheck(const AEnable: Boolean);
     procedure ClearModulesList;
@@ -110,6 +109,8 @@ type
     procedure OnCheckComplete(Sender: TObject);
     procedure OnCheckProgress(ANode: PVirtualNode; const AStatus, ADetails,
       AMsg: string);
+    procedure OnScanThreadGone(AThread: TModuleScanThread);
+    procedure OnCheckThreadGone(AThread: TModuleCheckThread);
   public
   end;
 
@@ -122,6 +123,7 @@ type
     FModuleCount: Integer;
     procedure SyncProgress;
     procedure SyncComplete;
+    procedure FreeOnTerminateSelf;
   protected
     procedure Execute; override;
   public
@@ -158,6 +160,7 @@ type
     procedure SyncComplete;
     procedure SyncBuildQueue;
     procedure TerminateWorkers(Sender: TObject);
+    procedure FreeOnTerminateSelf;
     procedure BuildQueue;
     function GetNextQueueItem(out AItem: TModuleCheckQueueItem): Boolean;
     procedure UpdateOverallProgress;
@@ -204,6 +207,17 @@ implementation
 uses
   FileUtil, LazUTF8, LazFileUtils, frmMain;
 
+function NetStatusToStr(const AStatus: Integer): String;
+begin
+  case AStatus of
+    NO_ERROR: Result := 'no_error';
+    NET_PROBLEM: Result := 'net_problem';
+    INFORMATION_NOT_FOUND: Result := 'information_not_found';
+  else
+    Result := Format('status %d', [AStatus]);
+  end;
+end;
+
 {$R *.lfm}
 
 { TModuleScanThread }
@@ -213,7 +227,7 @@ begin
   inherited Create(True);
   FForm := AForm;
   FModuleCount := 0;
-  FreeOnTerminate := True;
+  FreeOnTerminate := False;
 end;
 
 procedure TModuleScanThread.SyncProgress;
@@ -228,6 +242,12 @@ procedure TModuleScanThread.SyncComplete;
 begin
   FForm.OnScanComplete(Self);
   FForm.SortvtModules(1);
+end;
+
+procedure TModuleScanThread.FreeOnTerminateSelf;
+begin
+  FForm.OnScanThreadGone(Self);
+  Free;
 end;
 
 procedure TModuleScanThread.Execute;
@@ -275,39 +295,15 @@ begin
             begin
               if MangaURL <> '' then
               begin
-                if AMangaCheck.MangaCheck.MangaURLAddRootHost then
-                begin
-                  MangaURL := MaybeFillHost(RootURL, MangaURL);
-                end;
-                Inc(AMangaCheck.MangaCheck.TestToCheck);
+                Inc(TestToCheck);
                 if MangaTitle <> '' then
-                begin
-                  Inc(AMangaCheck.MangaCheck.TestToCheck);
-                end;
+                  Inc(TestToCheck);
               end;
               if ChapterURL <> '' then
               begin
-                if AMangaCheck.MangaCheck.ChapterURLPrefix <> '' then
-                begin
-                  ChapterURL := FForm.MaybeFillPrefix(
-                    AMangaCheck.MangaCheck.ChapterURLPrefix, ChapterURL)
-                end
-                else
-                begin
-                  if copy(ChapterURL,1,4) <> 'http' then
-                  begin
-                    ChapterURL := AppendURLDelimLeft(ChapterURL);
-                  end;
-                end;
-                if AMangaCheck.MangaCheck.ChapterURLAddRootHost then
-                begin
-                  ChapterURL := MaybeFillHost(RootURL, ChapterURL);
-                end;
-                Inc(AMangaCheck.MangaCheck.TestToCheck);
+                Inc(TestToCheck);
                 if ChapterTitle <> '' then
-                begin
-                  Inc(AMangaCheck.MangaCheck.TestToCheck);
-                end;
+                  Inc(TestToCheck);
               end;
 
               if (MangaURL <> '') or (ChapterURL <> '') then
@@ -352,6 +348,7 @@ begin
     end;
   finally
     Synchronize(@SyncComplete);
+    TThread.ForceQueue(Self, @FreeOnTerminateSelf);
   end;
 end;
 
@@ -368,7 +365,7 @@ begin
   PFailCount := @AForm.FFailCount;
   FSavedCustomTerminate := OnCustomTerminate;
   OnCustomTerminate := @TerminateWorkers;
-  FreeOnTerminate := True;
+  FreeOnTerminate := False;
 end;
 
 procedure TModuleCheckThread.SyncBuildQueue;
@@ -399,6 +396,12 @@ end;
 procedure TModuleCheckThread.SyncComplete;
 begin
   FForm.OnCheckComplete(Self);
+end;
+
+procedure TModuleCheckThread.FreeOnTerminateSelf;
+begin
+  FForm.OnCheckThreadGone(Self);
+  Free;
 end;
 
 // Builds the snapshot of checked modules to test. Runs once, on the main
@@ -525,6 +528,7 @@ begin
           FWorkers[i].Free;
         end;
       end;
+      SetLength(FWorkers, 0);
     end;
 
     if not Terminated then
@@ -541,6 +545,7 @@ begin
     end;
   finally
     Synchronize(@SyncComplete);
+    TThread.ForceQueue(Self, @FreeOnTerminateSelf);
   end;
 end;
 
@@ -876,11 +881,23 @@ begin
   begin
     FScanThread.Terminate;
     FScanThread.WaitFor;
+    if Assigned(FScanThread) then
+    begin
+      TThread.RemoveQueuedEvents(FScanThread);
+      FScanThread.Free;
+      FScanThread := nil;
+    end;
   end;
   if Assigned(FCheckThread) then
   begin
     FCheckThread.Terminate;
     FCheckThread.WaitFor;
+    if Assigned(FCheckThread) then
+    begin
+      TThread.RemoveQueuedEvents(FCheckThread);
+      FCheckThread.Free;
+      FCheckThread := nil;
+    end;
   end;
 
   ClearModulesList;
@@ -1079,10 +1096,21 @@ end;
 procedure TFormCheckModules.OnScanComplete(Sender: TObject);
 begin
   FIsScanning := False;
-  FScanThread := nil;
   EnableStopCheck(False);
   StatusBar.SimpleText := Format('Scan complete: %d modules found',
     [vtModules.TotalCount]);
+end;
+
+procedure TFormCheckModules.OnScanThreadGone(AThread: TModuleScanThread);
+begin
+  if FScanThread = AThread then
+    FScanThread := nil;
+end;
+
+procedure TFormCheckModules.OnCheckThreadGone(AThread: TModuleCheckThread);
+begin
+  if FCheckThread = AThread then
+    FCheckThread := nil;
 end;
 
 procedure TFormCheckModules.AddModuleToList(const AMangaCheck:
@@ -1124,11 +1152,23 @@ begin
   begin
     FScanThread.Terminate;
     FScanThread.WaitFor;
+    if Assigned(FScanThread) then
+    begin
+      TThread.RemoveQueuedEvents(FScanThread);
+      FScanThread.Free;
+      FScanThread := nil;
+    end;
   end;
   if Assigned(FCheckThread) then
   begin
     FCheckThread.Terminate;
     FCheckThread.WaitFor;
+    if Assigned(FCheckThread) then
+    begin
+      TThread.RemoveQueuedEvents(FCheckThread);
+      FCheckThread.Free;
+      FCheckThread := nil;
+    end;
   end;
 end;
 
@@ -1241,7 +1281,6 @@ end;
 procedure TFormCheckModules.OnCheckComplete(Sender: TObject);
 begin
   FIsChecking := False;
-  FCheckThread := nil;
 
   EnableStopCheck(False);
 
@@ -1300,89 +1339,69 @@ begin
       luaPushStringGlobal(L.Handle, 'URL', AMangaCheck.MangaCheck.MangaURL);
       LuaPushNetStatus(L.Handle);
 
+      // clear stale data from a previous check of the same module
+      with AMangaCheck.MangaInfo do
+      begin
+        Title := '';
+        ChapterLinks.Clear;
+        ChapterNames.Clear;
+      end;
+
+      AMangaCheck.MangaInfo.URL := FillHost(ModuleCheck.RootURL,
+        AMangaCheck.MangaCheck.MangaURL);
+
       L.LoadObject('MANGAINFO', AMangaCheck.MangaInfo, @luaMangaInfoAddMetaTable);
       L.LoadObject('HTTP', AMangaCheck.HTTP, @luaHTTPSendThreadAddMetaTable);
 
       L.CallFunction(OnGetInfo);
 
-      if lua_tointeger(L.Handle, -1) <> 0 then
+      if lua_tointeger(L.Handle, -1) <> NO_ERROR then
       begin
-        Result.Message := 'Runtime error: ' + lua_tostring(L, -1);
-        lua_pop(L, 2);
+        Result.Message := 'OnGetInfo returned ' + NetStatusToStr(
+          lua_tointeger(L.Handle, -1))
+        + ' (HTTP request failed or manga not found)';
+        L.ClearStack;
         Exit;
       end;
 
-      if lua_toboolean(L, -1) then
+      if AMangaCheck.MangaInfo.Title = '' then
       begin
-        if AMangaCheck.MangaInfo.Title = '' then
-        begin
-          Result.Message := 'OnGetInfo returned true, but no title found';
-          Exit;
-        end;
-        if AMangaCheck.MangaInfo.ChapterLinks.Count = 0 then
-        begin
-          Result.Message := 'OnGetInfo returned true, but no chapters found';
-          Exit;
-        end
-        else
-        begin
-          if AMangaCheck.MangaCheck.ChapterURLPrefix <> '' then
-          begin
-            for i := 0 to AMangaCheck.MangaInfo.ChapterLinks.Count - 1 do
-            begin
-              AMangaCheck.MangaInfo.ChapterLinks[i] :=
-                MaybeFillPrefix(AMangaCheck.MangaCheck.ChapterURLPrefix,
-                AMangaCheck.MangaInfo.ChapterLinks[i])
-            end;
-          end
-          else
-          begin
-            for i := 0 to AMangaCheck.MangaInfo.ChapterLinks.Count - 1 do
-            begin
-              if copy(AMangaCheck.MangaInfo.ChapterLinks[i],1,4) <> 'http' then
-              begin
-                AMangaCheck.MangaInfo.ChapterLinks[i] := AppendURLDelimLeft(
-                  AMangaCheck.MangaInfo.ChapterLinks[i]);
-              end;
-            end;
-          end;
-          if AMangaCheck.MangaCheck.ChapterURLAddRootHost then
-          begin
-            for i := 0 to AMangaCheck.MangaInfo.ChapterLinks.Count - 1 do
-            begin
-              AMangaCheck.MangaInfo.ChapterLinks[i] :=
-                MaybeFillHost(GetHostURL(AMangaCheck.MangaInfo.URL),
-                AMangaCheck.MangaInfo.ChapterLinks[i]);
-            end;
-          end;
-        end;
+        Result.Message := 'OnGetInfo returned no error, but no title found';
+        Exit;
+      end;
+      if AMangaCheck.MangaInfo.ChapterLinks.Count = 0 then
+      begin
+        Result.Message := 'OnGetInfo returned no error, but no chapters found';
+        Exit;
+      end;
 
-        Result.Success := True;
-        Result.Message := 'Success';
-        Result.MangaTitle := AMangaCheck.MangaInfo.Title;
+      for i := 0 to AMangaCheck.MangaInfo.ChapterLinks.Count - 1 do
+      begin
+        AMangaCheck.MangaInfo.ChapterLinks[i] :=
+          RemoveHostFromURL(Trim(AMangaCheck.MangaInfo.ChapterLinks[i]));
+      end;
 
-        if AMangaCheck.MangaCheck.ChapterURL = '' then
-        begin
-          Result.Data := AMangaCheck.MangaInfo.ChapterLinks[0]
-        end
-        else
-        begin
-          ChapterIndex := AMangaCheck.MangaInfo.ChapterLinks.IndexOf(
-            AMangaCheck.MangaCheck.ChapterURL);
-          if ChapterIndex <> -1 then
-          begin
-            Result.ChapterTitle := AMangaCheck.MangaInfo.ChapterNames[ChapterIndex]
-          end
-          else
-          begin
-            Result.ChapterTitle := AMangaCheck.MangaCheck.ChapterURL +
-              ' Don''t Match Any Chapter URL';
-          end;
-        end;
+      Result.Success := True;
+      Result.Message := 'Success';
+      Result.MangaTitle := AMangaCheck.MangaInfo.Title;
+
+      if AMangaCheck.MangaCheck.ChapterURL = '' then
+      begin
+        Result.Data := AMangaCheck.MangaInfo.ChapterLinks[0]
       end
       else
       begin
-        Result.Message := 'OnGetInfo returned false or unexpected type';
+        ChapterIndex := AMangaCheck.MangaInfo.ChapterLinks.IndexOf(
+          RemoveHostFromURL(AMangaCheck.MangaCheck.ChapterURL));
+        if ChapterIndex <> -1 then
+        begin
+          Result.ChapterTitle := AMangaCheck.MangaInfo.ChapterNames[ChapterIndex]
+        end
+        else
+        begin
+          Result.ChapterTitle := AMangaCheck.MangaCheck.ChapterURL +
+            ' Don''t Match Any Chapter URL';
+        end;
       end;
     end;
   except
@@ -1414,35 +1433,43 @@ begin
     begin
       L := GetLuaWebsiteModuleHandler(ModuleCheck);
       luaPushStringGlobal(L.Handle, 'URL', AMangaCheck.MangaCheck.ChapterURL);
+      LuaPushNetStatus(L.Handle);
 
       ATaskContainer := TTaskContainer.Create;
+      ATaskContainer.PageNumber := 0;
 
       L.LoadObject('TASK', ATaskContainer, @luaDownloadTaskMetaTable);
       L.LoadObject('HTTP', AMangaCheck.HTTP, @luaHTTPSendThreadAddMetaTable);
 
       L.CallFunction(OnGetPageNumber);
 
-      if lua_tointeger(L.Handle, -1) <> 0 then
+      if not lua_toboolean(L.Handle, -1) then
       begin
-        Result.Message := 'Runtime error: ' + lua_tostring(L, -1);
-        lua_pop(L, 2);
+        Result.Message := 'OnGetPageNumber returned false'
+        + ' (request failed or unexpected return type)';
+        L.ClearStack;
         Exit;
       end;
 
-      //if lua_isboolean(L, -1) and lua_toboolean(L, -1) then
-      if lua_toboolean(L, -1) then
+      if (ATaskContainer.PageLinks.Count = 0) and
+         (ATaskContainer.PageNumber <= 0) and
+         (ATaskContainer.PageContainerLinks.Count = 0) then
       begin
-        if ATaskContainer.PageLinks.Count = 0 then
-        begin
-          Result.Message := 'OnGetPageNumber returned true, but no pages found';
-          Exit;
-        end;
+        Result.Message := 'OnGetPageNumber returned true, but no pages found'
+        + ' (no PageLinks, PageNumber or PageContainerLinks)';
+        Exit;
+      end;
 
-        Result.Success := True;
-        Result.Message := 'Success';
-      end
+      Result.Success := True;
+      if ATaskContainer.PageLinks.Count > 0 then
+        Result.Message := Format('Success (%d page links)',
+          [ATaskContainer.PageLinks.Count])
+      else if ATaskContainer.PageNumber > 0 then
+        Result.Message := Format('Success (%d pages via GetImageURL)',
+          [ATaskContainer.PageNumber])
       else
-        Result.Message := 'OnGetPageNumber returned false or unexpected type';
+        Result.Message := Format('Success (%d container pages)',
+          [ATaskContainer.PageContainerLinks.Count]);
     end;
   except
     on E: Exception do
@@ -1452,22 +1479,6 @@ begin
   if Assigned(ATaskContainer) then
   begin
     ATaskContainer.Free;
-  end;
-end;
-
-function TFormCheckModules.MaybeFillPrefix(const Prefix, URL: String): String;
-var
-  UrlHost, UrlPath: string;
-begin
-  UrlHost := GetHostURL(URL);
-  UrlPath := RemoveHostFromURL(URL);
-  if ContainsStr(UrlPath, Prefix) then
-  begin
-    Result := UrlHost + UrlPath;
-  end
-  else
-  begin
-    Result := UrlHost + Prefix + UrlPath;
   end;
 end;
 
