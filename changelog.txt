@@ -4,6 +4,33 @@ https://github.com/dazedcat19/FMD2
 Changelog:
 ([!] Important, [+] Addition, [-] Removal, [*] Fix/Change, [?] Feedback needed)
 
+2.0.35.0 (26.12.2026)
+[+] Added basic AVIF and JXL images download support (@Slasar41)
+[+] Added check for missing chapters in favorites (@soultaco83)
+[+] Added cookies from website settings to HTTP requests (@NhKPaNdA)
+[+] Added GZip decompression to Lua (@Slasar41)
+[+] Added ImageMagick conversion support for downloaded images (enable in options, requires ImageMagick installed) (@NhKPaNdA)
+[+] Added ImagePatch Lua module for pasting image patches with scaling support (@Slasar41)
+[+] Added missing HTTP properties and cookie methods to Lua HTTP module (@Slasar41)
+[+] Added module check integrity feature in website options (only visible when module debug mode is enabled) (@alzamer2)
+[+] Added more crypto functions for Lua modules (AES ECB/CTR/CFB/OFB/GCM, RC4, SHA-1/SHA-256/SHA-512, HMAC, PBKDF2, X25519, P-256, SecretStream, Base64URL) (@Slasar41)
+[+] Added moving of downloaded files when changing save location of favorites (@soultaco83)
+[+] Added webp input, flip and uneven grid support for image descrambling (@Slasar41)
+[+] Added Zstd decompression support for HTTP responses (@Slasar41)
+[*] Changed Brotli decoder to dynamic loading with version info (@Slasar41)
+[*] Changed cbz and zip compression to use the built-in zip writer for faster compression (@soultaco83)
+[*] Changed SSL library to OpenSSL 3 (@Slasar41)
+[*] Fixed crypto functions returning inconsistent results (@Slasar41)
+[*] Fixed duplicate entry check not working in some cases (@NhKPaNdA)
+[*] Fixed HTTP response body being cleared when Brotli or Zstd decompression fails (@Slasar41)
+[*] Fixed image descrambling for images with non-uniform dimensions (@Slasar41)
+[*] Fixed Lua print to match standard Lua behavior (@Slasar41)
+[*] Fixed manga list colors by setting priority on colors instead of blending (@NhKPaNdA)
+[*] Fixed User-Agent leaking between modules on shared HTTP object (@Slasar41)
+[*] Fixed XPathStringAll returning nothing when called with a context item (@Slasar41)
+[*] Updated Duktape binding to 2.7.0 and improved JavaScript error reporting (@Slasar41)
+[*] Updated all packages, components and other thirdparty libraries (@Slasar41)
+
 2.0.34.5 (17.03.2025)
 [+] Added check for duplicate entries on update list -> Thank you @NhKPaNdA
 [+] Added dark mode theme selection (only works on Windows version 1809 or later and disables on unsupported versions) -> Thank you @NhKPaNdA
