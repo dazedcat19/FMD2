@@ -85,6 +85,20 @@ uses
   ssl_schannel_lib;
 
 type
+  {:@exclude Reference-counted SChannel credentials handle. Shared between
+    connections (TSSLSChannel.Assign), because SChannel resumes a TLS session
+    from its session cache only for the same credentials handle and the same
+    target name (e.g. FTPS data connection reusing the control session).}
+  TSChannelCredRef = class
+  private
+    FRefCount: Integer;
+  public
+    Handle: TCredHandle;
+    constructor Create(const AHandle: TCredHandle);
+    function  AddRef: TSChannelCredRef;
+    procedure Release;
+  end;
+
   {:@abstract(SSL plugin class implementing TCustomSSL via Windows SChannel.)
     An instance is created automatically for each TTCPBlockSocket when this
     unit is in the uses clause.  You do not need to instantiate it yourself.}
@@ -94,6 +108,11 @@ type
     FCtxtHandle   : TCtxtHandle;
     FCredValid    : Boolean;
     FCtxtValid    : Boolean;
+    { Owner of FCredHandle (reference counted, may be shared) }
+    FCredRef      : TSChannelCredRef;
+    { Credentials taken over by Assign from another connection, used by the
+      next client handshake to resume the TLS session }
+    FReuseCred    : TSChannelCredRef;
     FStreamSizes  : TSecPkgContext_StreamSizes;
     FSizesValid   : Boolean;
 
@@ -113,6 +132,17 @@ type
     FRawBuf       : AnsiString;
     { Decrypted application bytes waiting to be returned by RecvBuffer }
     FPlainBuf     : AnsiString;
+    { TLS session ended: close_notify received or fatal decryption error.
+      FEOF is raised only after FPlainBuf is drained by RecvBuffer. }
+    FSessionClosed: Boolean;
+    { TCP connection closed by peer (recv returned 0 or error).
+      FEOF is raised only after all received data are decrypted and drained. }
+    FPeerClosed   : Boolean;
+    { True for server-side context (AcceptSecurityContext) }
+    FIsServer     : Boolean;
+    { Target name (SNI) used for the client context, needed again for
+      post-handshake messages / renegotiation }
+    FTargetName   : WideString;
 
     { Server certificate context loaded from the PFX file }
     FServerCert       : PCCERT_CONTEXT;
@@ -140,11 +170,23 @@ type
     { Free FClientCert and FClientCertStore }
     procedure FreeClientCert;
 
+    { Acquire FCredHandle. Tries SCH_CREDENTIALS first (Windows 10 1809+,
+      allows TLS 1.3, system default protocols), falls back to SCHANNEL_CRED
+      with Protocols as enabled protocol mask on older Windows. }
+    function  AcquireCreds(CredUse: ULONG; Cert: PCCERT_CONTEXT;
+      Flags: DWORD; Protocols: DWORD): Boolean;
+    { Process post-handshake message(s) or renegotiation after DecryptMessage
+      returned SEC_I_RENEGOTIATE (e.g. TLS 1.3 NewSessionTicket, KeyUpdate).
+      Input is FRawBuf (starts with SECBUFFER_EXTRA from DecryptMessage). }
+    function  DoPostHandshake: Boolean;
+    { Query stream sizes and connection info after (re)handshake }
+    function  QueryContextInfo: Boolean;
+
     { Send all bytes in Data through the raw (unencrypted) socket }
     function  SendRaw(const Data: AnsiString): Boolean;
 
-    { Receive up to one socket-buffer's worth of raw data into FRawBuf.
-      TimeoutMs is passed to TTCPBlockSocket.CanRead. }
+    { Wait up to TimeoutMs (TTCPBlockSocket.CanRead) for data, then append
+      currently available raw data to FRawBuf (max. 64 KB per call). }
     function  ReadRaw(TimeoutMs: Integer): Boolean;
 
     { Encrypt Len bytes from Buffer and send them as one or more TLS records }
@@ -179,6 +221,11 @@ type
 
     constructor Create(const Value: TTCPBlockSocket); override;
     destructor  Destroy; override;
+    {:Copies settings. When Value is an established SChannel client connection,
+      its credentials are shared, so the next Connect resumes the same TLS
+      session (needed by FTPS servers requiring session reuse on data
+      connections). Resumption needs the same SNIHost (target name).}
+    procedure Assign(const Value: TCustomSSL); override;
 
     {:Returns the library version string ("Windows SChannel").}
     function LibVersion  : String;  override;
@@ -230,7 +277,11 @@ begin
     FCtxtValid := False;
   end;
   if FCredValid then begin
-    SChannel_FreeCredentialsHandle(@FCredHandle);
+    if Assigned(FCredRef) then
+      FCredRef.Release   { frees the handle when no other connection uses it }
+    else
+      SChannel_FreeCredentialsHandle(@FCredHandle);
+    FCredRef   := nil;
     FCredValid := False;
   end;
   FSizesValid    := False;
@@ -248,6 +299,8 @@ begin
   FillChar(FKeyInfo,  SizeOf(FKeyInfo),  0);
   FRawBuf   := '';
   FPlainBuf := '';
+  FSessionClosed := False;
+  FPeerClosed    := False;
 end;
 
 procedure TSSLSChannel.FreeServerCert;
@@ -443,31 +496,37 @@ begin
 end;
 
 function TSSLSChannel.ReadRaw(TimeoutMs: Integer): Boolean;
-{ Read all currently available data from the socket into FRawBuf.
-  Waits up to TimeoutMs for the first byte, then drains everything that
-  arrives within a short inter-segment window (20 ms).
-  TLS handshake messages often arrive in multiple TCP segments; reading
-  only one Recv worth of data per call causes SEC_E_INCOMPLETE_MESSAGE
-  loops that stall until ConnectionTimeout fires. }
+{ Wait up to TimeoutMs for data, then append everything currently available
+  on the socket to FRawBuf (max. READ_MAX bytes per call, keeps memory bounded).
+  It does not wait for further segments: callers handle SEC_E_INCOMPLETE_MESSAGE
+  by calling ReadRaw again.
+  Returns True when at least one byte was read. Sets FPeerClosed when the peer
+  closed the TCP connection (Recv returned 0) or on socket error. }
+const
+  READ_MAX = 65536;
 var
   Buf    : array[0..16383] of Byte;
   n      : Integer;
   OldLen : Integer;
+  Total  : Integer;
 begin
   Result := False;
+  if FPeerClosed then Exit;
   { Wait for at least one byte with the caller-supplied timeout }
   if not FSocket.CanRead(TimeoutMs) then Exit;
+  Total := 0;
   repeat
     n := synsock.Recv(FSocket.Socket, Pointer(@Buf[0]), SizeOf(Buf), 0);
-    if n > 0 then begin
-      OldLen := Length(FRawBuf);
-      SetLength(FRawBuf, OldLen + n);
-      Move(Buf[0], FRawBuf[OldLen + 1], n);
-      Result := True;
-    end else
+    if n <= 0 then begin
+      FPeerClosed := True;
       Break;
-    { Keep draining: give the next segment a short window to arrive }
-  until not FSocket.CanRead(20);
+    end;
+    OldLen := Length(FRawBuf);
+    SetLength(FRawBuf, OldLen + n);
+    Move(Buf[0], FRawBuf[OldLen + 1], n);
+    Inc(Total, n);
+    Result := True;
+  until (Total >= READ_MAX) or not FSocket.CanRead(0);
 end;
 
 // ===========================================================================
@@ -482,9 +541,161 @@ begin
   else Result := PWideChar(s);
 end;
 
+function TSSLSChannel.AcquireCreds(CredUse: ULONG; Cert: PCCERT_CONTEXT;
+  Flags: DWORD; Protocols: DWORD): Boolean;
+var
+  NewCred : TSCH_CREDENTIALS;
+  OldCred : TSCHANNEL_CRED;
+  CertPtr : PCCERT_CONTEXT;
+  ts      : TTimeStamp;
+  Status  : SECURITY_STATUS;
+begin
+  Result := False;
+  CertPtr := Cert;
+
+  { Windows 10 1809+: SCH_CREDENTIALS. No TLS_PARAMETERS = system default
+    protocols and ciphers (TLS 1.3 is used where Windows supports it). }
+  FillChar(NewCred, SizeOf(NewCred), 0);
+  NewCred.dwVersion := SCH_CREDENTIALS_VERSION;
+  NewCred.dwFlags   := Flags;
+  if Assigned(CertPtr) then begin
+    NewCred.cCreds := 1;
+    NewCred.paCred := @CertPtr;
+  end;
+  { AcquireCredentialsHandle – always use W variant directly;
+    the package name string must be wide on all Delphi versions }
+  Status := SChannel_AcquireCredentialsHandleW(
+    nil, UNISP_NAME_W, CredUse,
+    nil, @NewCred, nil, nil, @FCredHandle, @ts);
+
+  if Status <> SEC_E_OK then begin
+    { Older Windows does not know SCH_CREDENTIALS: use SCHANNEL_CRED }
+    FillChar(OldCred, SizeOf(OldCred), 0);
+    OldCred.dwVersion := SCHANNEL_CRED_VERSION;
+    OldCred.grbitEnabledProtocols := Protocols;
+    OldCred.dwFlags := Flags;
+    if Assigned(CertPtr) then begin
+      OldCred.cCreds := 1;
+      OldCred.paCred := @CertPtr;
+    end;
+    Status := SChannel_AcquireCredentialsHandleW(
+      nil, UNISP_NAME_W, CredUse,
+      nil, @OldCred, nil, nil, @FCredHandle, @ts);
+    if CheckSSPI(Status) then Exit;
+  end;
+  FCredRef   := TSChannelCredRef.Create(FCredHandle);
+  FCredValid := True;
+  Result := True;
+end;
+
+function TSSLSChannel.QueryContextInfo: Boolean;
+var
+  Status : SECURITY_STATUS;
+begin
+  Result := False;
+  { Query stream framing sizes needed by EncryptAndSend }
+  Status := SChannel_QueryContextAttributes(
+    @FCtxtHandle, SECPKG_ATTR_STREAM_SIZES, @FStreamSizes);
+  if CheckSSPI(Status) then Exit;
+  FSizesValid := True;
+
+  { Cache connection info }
+  FConnInfoValid := SChannel_QueryContextAttributes(
+    @FCtxtHandle, SECPKG_ATTR_CONNECTION_INFO, @FConnInfo) = SEC_E_OK;
+  if not FConnInfoValid then
+    FKeyInfoValid := SChannel_QueryContextAttributes(
+      @FCtxtHandle, SECPKG_ATTR_KEY_INFO, @FKeyInfo) = SEC_E_OK;
+  Result := True;
+end;
+
+function TSSLSChannel.DoPostHandshake: Boolean;
+{ Called after DecryptMessage returned SEC_I_RENEGOTIATE. FRawBuf starts with
+  the SECBUFFER_EXTRA data returned by DecryptMessage. They are passed as
+  SECBUFFER_TOKEN to InitializeSecurityContext / AcceptSecurityContext with the
+  existing context (Microsoft docs: "Recognizing a Request to Renegotiate").
+  TLS 1.3 post-handshake messages (NewSessionTicket, KeyUpdate) usually finish
+  in one call with SEC_E_OK; TLS <= 1.2 renegotiation may need more rounds. }
+var
+  ts        : TTimeStamp;
+  Status    : SECURITY_STATUS;
+  InBufs    : array[0..1] of TSecBuffer;
+  OutBufs   : array[0..0] of TSecBuffer;
+  InDesc    : TSecBufferDesc;
+  OutDesc   : TSecBufferDesc;
+  CtxAttr   : ULONG;
+  Token     : AnsiString;
+begin
+  Result := False;
+  repeat
+    InBufs[0].BufferType := SECBUFFER_TOKEN;
+    InBufs[0].cbBuffer   := Length(FRawBuf);
+    InBufs[0].pvBuffer   := PAnsiChar(FRawBuf);
+    InBufs[1].BufferType := SECBUFFER_EMPTY;
+    InBufs[1].cbBuffer   := 0;
+    InBufs[1].pvBuffer   := nil;
+    InDesc.ulVersion := SECBUFFER_VERSION;
+    InDesc.cBuffers  := 2;
+    InDesc.pBuffers  := @InBufs[0];
+
+    OutBufs[0].BufferType := SECBUFFER_TOKEN;
+    OutBufs[0].cbBuffer   := 0;
+    OutBufs[0].pvBuffer   := nil;
+    OutDesc.ulVersion := SECBUFFER_VERSION;
+    OutDesc.cBuffers  := 1;
+    OutDesc.pBuffers  := @OutBufs[0];
+
+    if FIsServer then
+      Status := SChannel_AcceptSecurityContext(
+        @FCredHandle, @FCtxtHandle, @InDesc,
+        ASC_REQ_SEQUENCE_DETECT or ASC_REQ_REPLAY_DETECT or
+        ASC_REQ_CONFIDENTIALITY or ASC_REQ_EXTENDED_ERROR or
+        ASC_REQ_ALLOCATE_MEMORY or ASC_REQ_STREAM,
+        0, @FCtxtHandle, @OutDesc, @CtxAttr, @ts)
+    else
+      Status := SChannel_InitializeSecurityContextW(
+        @FCredHandle, @FCtxtHandle,
+        PWideCharOrNil(FTargetName),
+        ISC_REQ_SEQUENCE_DETECT or ISC_REQ_REPLAY_DETECT or
+        ISC_REQ_CONFIDENTIALITY or ISC_REQ_EXTENDED_ERROR or
+        ISC_REQ_ALLOCATE_MEMORY or ISC_REQ_STREAM,
+        0, 0, @InDesc, 0,
+        @FCtxtHandle, @OutDesc, @CtxAttr, @ts);
+
+    { Unconsumed bytes (next records, maybe application data) stay in FRawBuf }
+    if Status <> SEC_E_INCOMPLETE_MESSAGE then
+      if InBufs[1].BufferType = SECBUFFER_EXTRA then
+        FRawBuf := Copy(FRawBuf,
+                        Length(FRawBuf) - Integer(InBufs[1].cbBuffer) + 1,
+                        InBufs[1].cbBuffer)
+      else
+        FRawBuf := '';
+
+    if (OutBufs[0].cbBuffer > 0) and Assigned(OutBufs[0].pvBuffer) then begin
+      SetString(Token, PAnsiChar(OutBufs[0].pvBuffer), OutBufs[0].cbBuffer);
+      SChannel_FreeContextBuffer(OutBufs[0].pvBuffer);
+      OutBufs[0].pvBuffer := nil;
+      if not SendRaw(Token) then Exit;
+    end;
+
+    if Status = SEC_E_INCOMPLETE_MESSAGE then begin
+      if not ReadRaw(HANDSHAKE_TIMEOUT_MS) then Exit;
+      Continue;
+    end;
+
+    if CheckSSPI(Status) then Exit;
+
+    if Status = SEC_I_CONTINUE_NEEDED then
+      if (FRawBuf = '') and not ReadRaw(HANDSHAKE_TIMEOUT_MS) then Exit;
+
+  until Status = SEC_E_OK;
+
+  { Renegotiation may change sizes / cipher }
+  Result := QueryContextInfo;
+end;
+
 function TSSLSChannel.DoClientHandshake: Boolean;
 var
-  Cred      : TSCHANNEL_CRED;
+  CredFlags : DWORD;
   ts        : TTimeStamp;
   Status    : SECURITY_STATUS;
   InBufs    : array[0..1] of TSecBuffer;
@@ -498,18 +709,23 @@ var
 begin
   Result := False;
 
-  { Build SChannel credential }
-  FillChar(Cred, SizeOf(Cred), 0);
-  Cred.dwVersion := SCHANNEL_CRED_VERSION;
-  Cred.grbitEnabledProtocols :=
-    SP_PROT_TLS1_CLIENT   or SP_PROT_TLS1_1_CLIENT or
-    SP_PROT_TLS1_2_CLIENT or SP_PROT_TLS1_3_CLIENT;
+  FIsServer := False;
 
   if FVerifyCert then
-    Cred.dwFlags := SCH_CRED_AUTO_CRED_VALIDATION
+    CredFlags := SCH_CRED_AUTO_CRED_VALIDATION
   else
-    Cred.dwFlags := SCH_CRED_MANUAL_CRED_VALIDATION or
-                    SCH_CRED_NO_SERVERNAME_CHECK;
+    CredFlags := SCH_CRED_MANUAL_CRED_VALIDATION or
+                 SCH_CRED_NO_SERVERNAME_CHECK;
+
+  if Assigned(FReuseCred) then begin
+    { Credentials shared from another connection (Assign): SChannel finds
+      the session in its cache (same credentials + same target name) and
+      resumes it. Client certificate is already part of these credentials. }
+    FCredRef    := FReuseCred;
+    FReuseCred  := nil;
+    FCredHandle := FCredRef.Handle;
+    FCredValid  := True;
+  end else begin
 
   { Optionally attach a client certificate for mutual TLS.
     LoadClientCert returns False (and leaves FClientCert=nil) when no
@@ -518,18 +734,12 @@ begin
      (FPFXFile <> '')         or (FPFX <> '') then
     LoadClientCert;  { failure is non-fatal for client-side handshake }
 
-  if Assigned(FClientCert) then begin
-    Cred.cCreds := 1;
-    Cred.paCred := @FClientCert;
-  end;
+  if not AcquireCreds(SECPKG_CRED_OUTBOUND, FClientCert, CredFlags,
+    SP_PROT_TLS1_CLIENT   or SP_PROT_TLS1_1_CLIENT or
+    SP_PROT_TLS1_2_CLIENT or SP_PROT_TLS1_3_CLIENT) then
+    Exit;
 
-  { AcquireCredentialsHandle – always use W variant directly;
-    the package name string must be wide on all Delphi versions }
-  Status := SChannel_AcquireCredentialsHandleW(
-    nil, UNISP_NAME_W, SECPKG_CRED_OUTBOUND,
-    nil, @Cred, nil, nil, @FCredHandle, @ts);
-  if CheckSSPI(Status) then Exit;
-  FCredValid := True;
+  end;
 
   { SNI / target name:
       SNIHost set   → send that name in the TLS SNI extension
@@ -541,6 +751,7 @@ begin
     WTarget := WideString(SNIHost)
   else
     WTarget := '';   { empty = no SNI }
+  FTargetName := WTarget;
 
   FirstCall := True;
 
@@ -588,13 +799,16 @@ begin
         0, 0, @InDesc, 0,
         @FCtxtHandle, @OutDesc, @CtxAttr, @ts);
 
-      { SECBUFFER_EXTRA – bytes SChannel did not consume; keep for next round }
-      if InBufs[1].BufferType = SECBUFFER_EXTRA then
-        FRawBuf := Copy(FRawBuf,
-                        Length(FRawBuf) - Integer(InBufs[1].cbBuffer) + 1,
-                        InBufs[1].cbBuffer)
-      else
-        FRawBuf := '';
+      { SECBUFFER_EXTRA – bytes SChannel did not consume; keep for next round.
+        On SEC_E_INCOMPLETE_MESSAGE nothing was consumed (InBufs[1] is
+        SECBUFFER_MISSING), FRawBuf must be kept and completed by ReadRaw. }
+      if Status <> SEC_E_INCOMPLETE_MESSAGE then
+        if InBufs[1].BufferType = SECBUFFER_EXTRA then
+          FRawBuf := Copy(FRawBuf,
+                          Length(FRawBuf) - Integer(InBufs[1].cbBuffer) + 1,
+                          InBufs[1].cbBuffer)
+        else
+          FRawBuf := '';
     end;
 
     { Forward any output token to the server before checking status }
@@ -613,24 +827,14 @@ begin
 
     if CheckSSPI(Status) then Exit;
 
-    { SEC_I_CONTINUE_NEEDED: we sent our token, now read server response }
+    { SEC_I_CONTINUE_NEEDED: we sent our token, now read server response
+      (unless next handshake data are already buffered from SECBUFFER_EXTRA) }
     if Status = SEC_I_CONTINUE_NEEDED then
-      if not ReadRaw(HANDSHAKE_TIMEOUT_MS) then Exit;
+      if (FRawBuf = '') and not ReadRaw(HANDSHAKE_TIMEOUT_MS) then Exit;
 
   until Status = SEC_E_OK;
 
-  { Query stream framing sizes needed by EncryptAndSend }
-  Status := SChannel_QueryContextAttributes(
-    @FCtxtHandle, SECPKG_ATTR_STREAM_SIZES, @FStreamSizes);
-  if CheckSSPI(Status) then Exit;
-  FSizesValid := True;
-
-  { Cache connection info immediately after handshake }
-  FConnInfoValid := SChannel_QueryContextAttributes(
-    @FCtxtHandle, SECPKG_ATTR_CONNECTION_INFO, @FConnInfo) = SEC_E_OK;
-  if not FConnInfoValid then
-    FKeyInfoValid := SChannel_QueryContextAttributes(
-      @FCtxtHandle, SECPKG_ATTR_KEY_INFO, @FKeyInfo) = SEC_E_OK;
+  if not QueryContextInfo then Exit;
 
   FEOF        := False;
   FSSLEnabled := True;
@@ -643,7 +847,6 @@ end;
 
 function TSSLSChannel.DoServerHandshake: Boolean;
 var
-  Cred      : TSCHANNEL_CRED;
   ts        : TTimeStamp;
   Status    : SECURITY_STATUS;
   InBufs    : array[0..1] of TSecBuffer;
@@ -659,20 +862,11 @@ begin
   if not Assigned(FServerCert) then
     if not LoadServerCertFromPFX then Exit;
 
-  FillChar(Cred, SizeOf(Cred), 0);
-  Cred.dwVersion := SCHANNEL_CRED_VERSION;
-  Cred.cCreds    := 1;
-  Cred.paCred    := @FServerCert;
-  Cred.grbitEnabledProtocols :=
+  FIsServer := True;
+  if not AcquireCreds(SECPKG_CRED_INBOUND, FServerCert, SCH_CRED_NO_DEFAULT_CREDS,
     SP_PROT_TLS1_SERVER   or SP_PROT_TLS1_1_SERVER or
-    SP_PROT_TLS1_2_SERVER or SP_PROT_TLS1_3_SERVER;
-  Cred.dwFlags := SCH_CRED_NO_DEFAULT_CREDS;
-
-  Status := SChannel_AcquireCredentialsHandleW(
-    nil, UNISP_NAME_W, SECPKG_CRED_INBOUND,
-    nil, @Cred, nil, nil, @FCredHandle, @ts);
-  if CheckSSPI(Status) then Exit;
-  FCredValid := True;
+    SP_PROT_TLS1_2_SERVER or SP_PROT_TLS1_3_SERVER) then
+    Exit;
 
   { Read the initial ClientHello }
   if not ReadRaw(HANDSHAKE_TIMEOUT_MS) then Exit;
@@ -704,8 +898,11 @@ begin
         ASC_REQ_CONFIDENTIALITY or ASC_REQ_EXTENDED_ERROR or
         ASC_REQ_ALLOCATE_MEMORY or ASC_REQ_STREAM,
         0, @FCtxtHandle, @OutDesc, @CtxAttr, @ts);
-      FCtxtValid := True;
-      FirstCall  := False;
+      { incomplete ClientHello: no context was created yet, repeat first call }
+      if Status <> SEC_E_INCOMPLETE_MESSAGE then begin
+        FCtxtValid := True;
+        FirstCall  := False;
+      end;
     end else begin
       Status := SChannel_AcceptSecurityContext(
         @FCredHandle, @FCtxtHandle, @InDesc,
@@ -715,13 +912,15 @@ begin
         0, @FCtxtHandle, @OutDesc, @CtxAttr, @ts);
     end;
 
-    { Preserve any leftover bytes not consumed by this handshake step }
-    if InBufs[1].BufferType = SECBUFFER_EXTRA then
-      FRawBuf := Copy(FRawBuf,
-                      Length(FRawBuf) - Integer(InBufs[1].cbBuffer) + 1,
-                      InBufs[1].cbBuffer)
-    else
-      FRawBuf := '';
+    { Preserve any leftover bytes not consumed by this handshake step.
+      On SEC_E_INCOMPLETE_MESSAGE nothing was consumed, keep FRawBuf. }
+    if Status <> SEC_E_INCOMPLETE_MESSAGE then
+      if InBufs[1].BufferType = SECBUFFER_EXTRA then
+        FRawBuf := Copy(FRawBuf,
+                        Length(FRawBuf) - Integer(InBufs[1].cbBuffer) + 1,
+                        InBufs[1].cbBuffer)
+      else
+        FRawBuf := '';
 
     { Forward the server's handshake token to the client }
     if (OutBufs[0].cbBuffer > 0) and Assigned(OutBufs[0].pvBuffer) then begin
@@ -739,21 +938,11 @@ begin
     if CheckSSPI(Status) then Exit;
 
     if Status = SEC_I_CONTINUE_NEEDED then
-      if not ReadRaw(HANDSHAKE_TIMEOUT_MS) then Exit;
+      if (FRawBuf = '') and not ReadRaw(HANDSHAKE_TIMEOUT_MS) then Exit;
 
   until Status = SEC_E_OK;
 
-  Status := SChannel_QueryContextAttributes(
-    @FCtxtHandle, SECPKG_ATTR_STREAM_SIZES, @FStreamSizes);
-  if CheckSSPI(Status) then Exit;
-  FSizesValid := True;
-
-  { Cache connection info immediately after handshake }
-  FConnInfoValid := SChannel_QueryContextAttributes(
-    @FCtxtHandle, SECPKG_ATTR_CONNECTION_INFO, @FConnInfo) = SEC_E_OK;
-  if not FConnInfoValid then
-    FKeyInfoValid := SChannel_QueryContextAttributes(
-      @FCtxtHandle, SECPKG_ATTR_KEY_INFO, @FKeyInfo) = SEC_E_OK;
+  if not QueryContextInfo then Exit;
 
   FEOF        := False;
   FSSLEnabled := True;
@@ -830,21 +1019,27 @@ end;
 function TSSLSChannel.DecryptAvailable: Boolean;
 { Decrypt as many complete TLS records as possible from FRawBuf into FPlainBuf.
   Returns True if at least one plaintext byte was produced.
-  Sets FEOF = True when the peer sends a close_notify or on fatal errors. }
+  Records are decrypted in place; consumed bytes are removed from FRawBuf
+  only once at the end (no copying of the remaining data after each record).
+  Sets FSessionClosed on close_notify or fatal error; FEOF itself is raised
+  by RecvBuffer after FPlainBuf is drained. }
 var
   Bufs      : array[0..3] of TSecBuffer;
   Desc      : TSecBufferDesc;
   Status    : SECURITY_STATUS;
   i         : Integer;
   OldLen    : Integer;
-  ExtraData : AnsiString;
+  Done      : Integer;   { bytes of FRawBuf already processed }
+  Rest      : Integer;
 begin
   Result := False;
+  Done := 0;
 
-  while Length(FRawBuf) > 0 do begin
+  while (Length(FRawBuf) > Done) and not FSessionClosed do begin
+    Rest := Length(FRawBuf) - Done;
     Bufs[0].BufferType := SECBUFFER_DATA;
-    Bufs[0].cbBuffer   := Length(FRawBuf);
-    Bufs[0].pvBuffer   := PAnsiChar(FRawBuf);
+    Bufs[0].cbBuffer   := ULONG(Rest);
+    Bufs[0].pvBuffer   := PAnsiChar(FRawBuf) + Done;
     for i := 1 to 3 do begin
       Bufs[i].BufferType := SECBUFFER_EMPTY;
       Bufs[i].cbBuffer   := 0;
@@ -859,49 +1054,59 @@ begin
     if Status = SEC_E_INCOMPLETE_MESSAGE then
       Break;  { need more bytes from the socket }
 
-    if CheckSSPI(Status) then begin
-      { Fatal decryption error – treat as EOF so callers don't loop forever }
-      FEOF := True;
+    if (Status <> SEC_E_OK) and (Status <> SEC_I_CONTEXT_EXPIRED) and
+       (Status <> SEC_I_RENEGOTIATE) then begin
+      { Fatal decryption error }
+      CheckSSPI(Status);
+      FSessionClosed := True;
+      Done := Length(FRawBuf);
       Break;
     end;
 
-    { Collect plaintext and note any leftover ciphertext.
-      Binary-safe: use Move, NOT AnsiString cast which stops at null bytes. }
-    ExtraData := '';
+    { Collect plaintext (decrypted in place inside FRawBuf) and find leftover
+      ciphertext. Binary-safe: use Move, NOT AnsiString cast.
+      Only SEC_E_OK carries application data. With SEC_I_CONTEXT_EXPIRED
+      (close_notify) the DATA buffer holds the alert record itself and with
+      SEC_I_RENEGOTIATE a handshake message - neither is application data. }
+    Done := Length(FRawBuf);
     for i := 0 to 3 do begin
-      if Bufs[i].BufferType = SECBUFFER_DATA then begin
+      if (Status = SEC_E_OK) and
+         (Bufs[i].BufferType = SECBUFFER_DATA) and (Bufs[i].cbBuffer > 0) then begin
         OldLen := Length(FPlainBuf);
         SetLength(FPlainBuf, OldLen + Integer(Bufs[i].cbBuffer));
         Move(Bufs[i].pvBuffer^, FPlainBuf[OldLen + 1], Bufs[i].cbBuffer);
         Result := True;
       end;
+      { SECBUFFER_EXTRA is always the unprocessed tail of the input }
       if Bufs[i].BufferType = SECBUFFER_EXTRA then
-        SetString(ExtraData, PAnsiChar(Bufs[i].pvBuffer), Bufs[i].cbBuffer);
+        Done := Length(FRawBuf) - Integer(Bufs[i].cbBuffer);
     end;
-    FRawBuf := ExtraData;
 
     if Status = SEC_I_CONTEXT_EXPIRED then begin
-      { Peer sent TLS close_notify – signal EOF to the application layer }
-      FEOF := True;
+      { Peer sent TLS close_notify }
+      FSessionClosed := True;
       Break;
     end;
 
     if Status = SEC_I_RENEGOTIATE then begin
-      { Server requests TLS renegotiation – perform a new handshake on the
-        existing connection. FRawBuf may already contain the first bytes of
-        the new handshake (SECBUFFER_EXTRA from the last DecryptMessage). }
-      FSizesValid    := False;
-      FConnInfoValid := False;
-      FKeyInfoValid  := False;
-      FSSLEnabled    := False;
-      if DoClientHandshake then
-        { Handshake succeeded – continue decrypting any leftover data }
-      else begin
-        FEOF := True;
+      { TLS 1.3 post-handshake message (NewSessionTicket, KeyUpdate) or
+        TLS <= 1.2 renegotiation: pass SECBUFFER_EXTRA to ISC/ASC }
+      Delete(FRawBuf, 1, Done);
+      Done := 0;
+      if not DoPostHandshake then begin
+        if FLastError = 0 then begin
+          FLastError     := Integer(SEC_I_RENEGOTIATE);
+          FLastErrorDesc := 'SChannel: post-handshake message processing failed';
+        end;
+        FSessionClosed := True;
+        Done := Length(FRawBuf);
         Break;
       end;
     end;
   end;
+
+  if Done > 0 then
+    Delete(FRawBuf, 1, Done);
 end;
 
 // ===========================================================================
@@ -914,6 +1119,8 @@ begin
   FDataTimeout := -1;  { block indefinitely, like OpenSSL plugin }
   FCredValid  := False;
   FCtxtValid  := False;
+  FCredRef    := nil;
+  FReuseCred  := nil;
   FSizesValid := False;
   FServerCert      := nil;
   FPFXStore        := nil;
@@ -933,9 +1140,54 @@ end;
 destructor TSSLSChannel.Destroy;
 begin
   ClearHandles;
+  if Assigned(FReuseCred) then begin
+    FReuseCred.Release;
+    FReuseCred := nil;
+  end;
   FreeServerCert;
   FreeClientCert;
   inherited Destroy;
+end;
+
+procedure TSSLSChannel.Assign(const Value: TCustomSSL);
+var
+  Src: TSSLSChannel;
+begin
+  inherited Assign(Value);
+  if Assigned(FReuseCred) then begin
+    FReuseCred.Release;
+    FReuseCred := nil;
+  end;
+  if Value is TSSLSChannel then begin
+    Src := TSSLSChannel(Value);
+    if Src.FCredValid and Assigned(Src.FCredRef) and not Src.FIsServer then
+      FReuseCred := Src.FCredRef.AddRef;
+  end;
+end;
+
+// ===========================================================================
+// TSChannelCredRef
+// ===========================================================================
+
+constructor TSChannelCredRef.Create(const AHandle: TCredHandle);
+begin
+  inherited Create;
+  Handle    := AHandle;
+  FRefCount := 1;
+end;
+
+function TSChannelCredRef.AddRef: TSChannelCredRef;
+begin
+  InterlockedIncrement(FRefCount);
+  Result := Self;
+end;
+
+procedure TSChannelCredRef.Release;
+begin
+  if InterlockedDecrement(FRefCount) = 0 then begin
+    SChannel_FreeCredentialsHandle(@Handle);
+    Free;
+  end;
 end;
 
 // ===========================================================================
@@ -1002,11 +1254,23 @@ begin
     OutDesc.cBuffers  := 1;
     OutDesc.pBuffers  := @OutBufs[0];
 
-    SChannel_InitializeSecurityContextW(
-      @FCredHandle, @FCtxtHandle, nil,
-      ISC_REQ_ALLOCATE_MEMORY or ISC_REQ_SEQUENCE_DETECT or
-      ISC_REQ_REPLAY_DETECT   or ISC_REQ_CONFIDENTIALITY or ISC_REQ_STREAM,
-      0, 0, nil, 0, @FCtxtHandle, @OutDesc, @CtxAttr, @ts);
+    { Build close_notify: same function, target name and flags as used by
+      the handshake (server context must use AcceptSecurityContext). }
+    if FIsServer then
+      SChannel_AcceptSecurityContext(
+        @FCredHandle, @FCtxtHandle, nil,
+        ASC_REQ_SEQUENCE_DETECT or ASC_REQ_REPLAY_DETECT or
+        ASC_REQ_CONFIDENTIALITY or ASC_REQ_EXTENDED_ERROR or
+        ASC_REQ_ALLOCATE_MEMORY or ASC_REQ_STREAM,
+        0, @FCtxtHandle, @OutDesc, @CtxAttr, @ts)
+    else
+      SChannel_InitializeSecurityContextW(
+        @FCredHandle, @FCtxtHandle,
+        PWideCharOrNil(FTargetName),
+        ISC_REQ_SEQUENCE_DETECT or ISC_REQ_REPLAY_DETECT or
+        ISC_REQ_CONFIDENTIALITY or ISC_REQ_EXTENDED_ERROR or
+        ISC_REQ_ALLOCATE_MEMORY or ISC_REQ_STREAM,
+        0, 0, nil, 0, @FCtxtHandle, @OutDesc, @CtxAttr, @ts);
 
     if (OutBufs[0].cbBuffer > 0) and Assigned(OutBufs[0].pvBuffer) then begin
       SetString(Token, PAnsiChar(OutBufs[0].pvBuffer), OutBufs[0].cbBuffer);
@@ -1039,48 +1303,40 @@ end;
 
 function TSSLSChannel.RecvBuffer(Buffer: TMemory; Len: Integer): Integer;
 var
-  Got     : Integer;
-  Timeout : Integer;
+  Got : Integer;
 begin
   FLastError     := 0;
   FLastErrorDesc := '';
   Result := 0;
   if not FSSLEnabled then Exit;
 
-  { If EOF was already signalled (close_notify or TCP close), report it }
+  { EOF was already signalled and all data were returned }
   if FEOF then Exit;
 
-  { Opportunistically decrypt anything already in FRawBuf }
-  if Length(FPlainBuf) = 0 then begin
-    if (Length(FRawBuf) > 0) or FSocket.CanRead(0) then
-      ReadRaw(0);
+  { Decrypt anything already received }
+  if FPlainBuf = '' then
+    DecryptAvailable;
+
+  { Read from socket until at least some plaintext is available.
+    FDataTimeout = -1 means block indefinitely (same as OpenSSL plugin);
+    set DataTimeout to a positive value for a finite receive timeout. }
+  while (FPlainBuf = '') and not FSessionClosed and not FPeerClosed do begin
+    if not ReadRaw(FDataTimeout) then
+      Break;  { timeout (or TCP close, handled below) }
     DecryptAvailable;
   end;
 
-  { Block until at least some plaintext is available.
-    FDataTimeout = -1 means block indefinitely (same as OpenSSL plugin);
-    set DataTimeout to a positive value for a finite receive timeout. }
-  if Length(FPlainBuf) = 0 then begin
-    Timeout := FDataTimeout;
-    if not ReadRaw(Timeout) then begin
-      { ReadRaw returns False either on timeout or on TCP close (Recv=0).
-        Check whether the socket was actually closed by the peer. }
-      if FSocket.LastError <> 0 then
-        FEOF := True;
-      Exit;
-    end;
-    DecryptAvailable;
-    { DecryptAvailable may have set FEOF (close_notify); if no plaintext
-      was produced we still return 0 to signal EOF to the caller. }
-    if FEOF and (Length(FPlainBuf) = 0) then Exit;
+  if FPlainBuf = '' then begin
+    { Signal EOF only after all decrypted data were returned to the caller }
+    if FSessionClosed or FPeerClosed then
+      FEOF := True;
+    Exit;
   end;
 
   Got := Length(FPlainBuf);
   if Got > Len then Got := Len;
-  if Got > 0 then begin
-    Move(FPlainBuf[1], Buffer^, Got);
-    Delete(FPlainBuf, 1, Got);
-  end;
+  Move(FPlainBuf[1], Buffer^, Got);
+  Delete(FPlainBuf, 1, Got);
   Result := Got;
 end;
 
@@ -1089,6 +1345,12 @@ begin
   if Length(FRawBuf) > 0 then
     DecryptAvailable;
   Result := Length(FPlainBuf);
+  { ReadRaw reads ahead, so close_notify (or TCP close) may already be
+    processed while nothing is left in the socket. Report 1 so the caller
+    calls RecvBuffer, which signals EOF, instead of waiting on the socket
+    (the peer may wait for our close_notify, e.g. FTPS data connection). }
+  if (Result = 0) and (FSessionClosed or FPeerClosed) then
+    Result := 1;
 end;
 
 function TSSLSChannel.ImplementsEOF: boolean;

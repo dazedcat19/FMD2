@@ -125,6 +125,8 @@ const
 
   { SCHANNEL_CRED.dwVersion }
   SCHANNEL_CRED_VERSION            = $00000004;
+  { SCH_CREDENTIALS (Windows 10 1809+), required for TLS 1.3 }
+  SCH_CREDENTIALS_VERSION          = $00000005;
 
   { SCHANNEL_CRED.dwFlags }
   SCH_CRED_NO_DEFAULT_CREDS        = $00000010;
@@ -263,6 +265,35 @@ type
     dwSessionLifespan:       DWORD;
     dwFlags:                 DWORD;
     dwCredFormat:            DWORD;
+  end;
+
+  { TLS_PARAMETERS (schannel.h, Windows 10 1809+) }
+  PTLS_PARAMETERS = ^TTLS_PARAMETERS;
+  TTLS_PARAMETERS = record
+    cAlpnIds:               DWORD;
+    rgstrAlpnIds:           Pointer;   { PUNICODE_STRING }
+    grbitDisabledProtocols: DWORD;     { 0 = system defaults }
+    cDisabledCrypto:        DWORD;
+    pDisabledCrypto:        Pointer;   { PCRYPTO_SETTINGS }
+    dwFlags:                DWORD;
+  end;
+
+  { SCH_CREDENTIALS (schannel.h, Windows 10 1809+). Replaces SCHANNEL_CRED,
+    needed for TLS 1.3. Protocols/ciphers are given as DISABLED sets in
+    TLS_PARAMETERS; cTlsParameters = 0 means system defaults. }
+  PSCH_CREDENTIALS = ^TSCH_CREDENTIALS;
+  TSCH_CREDENTIALS = record
+    dwVersion:         DWORD;          { SCH_CREDENTIALS_VERSION }
+    dwCredFormat:      DWORD;
+    cCreds:            DWORD;
+    paCred:            ^PCCERT_CONTEXT;
+    hRootStore:        HCERTSTORE;
+    cMappers:          DWORD;
+    aphMappers:        Pointer;
+    dwSessionLifespan: DWORD;
+    dwFlags:           DWORD;          { SCH_CRED_* flags }
+    cTlsParameters:    DWORD;
+    pTlsParameters:    PTLS_PARAMETERS;
   end;
 
   PSecPkgContext_StreamSizes = ^TSecPkgContext_StreamSizes;

@@ -246,6 +246,7 @@ type
     FIsTLS: Boolean;
     FIsDataTLS: Boolean;
     FTLSonData: Boolean;
+    FAutoSNI: Boolean;
     FFullSSL: Boolean;
     FUseMLSDList: Boolean;
     function Auth(Mode: integer): Boolean; virtual;
@@ -753,6 +754,13 @@ end;
 
 function TFTPSend.Connect: Boolean;
 begin
+  //SNI from TargetHost (when not set by user and target is not IP address).
+  //SChannel plugin needs it for TLS session reuse on data connections.
+  if FAutoSNI then
+    FSock.SSL.SNIHost := '';
+  FAutoSNI := (FSock.SSL.SNIHost = '') and not IsIP(FTargetHost) and not IsIP6(FTargetHost);
+  if FAutoSNI then
+    FSock.SSL.SNIHost := FTargetHost;
   FSock.CloseSocket;
   FSock.Bind(FIPInterface, cAnyPort);
   if FSock.LastError = 0 then

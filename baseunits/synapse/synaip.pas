@@ -1,9 +1,9 @@
 {==============================================================================|
-| Project : Ararat Synapse                                       | 001.002.001 |
+| Project : Ararat Synapse                                       | 001.002.003 |
 |==============================================================================|
 | Content: IP address support procedures and functions                         |
 |==============================================================================|
-| Copyright (c)2006-2010, Lukas Gebauer                                        |
+| Copyright (c)2006-2026, Lukas Gebauer                                        |
 | All rights reserved.                                                         |
 |                                                                              |
 | Redistribution and use in source and binary forms, with or without           |
@@ -33,7 +33,7 @@
 | DAMAGE.                                                                      |
 |==============================================================================|
 | The Initial Developer of the Original Code is Lukas Gebauer (Czech Republic).|
-| Portions created by Lukas Gebauer are Copyright (c) 2006-2010.               |
+| Portions created by Lukas Gebauer are Copyright (c) 2006-2026.               |
 | All Rights Reserved.                                                         |
 |==============================================================================|
 | Contributor(s):                                                              |
@@ -138,54 +138,159 @@ begin
 end;
 
 {==============================================================================}
+{ Strict IPv6 parser shared by IsIP6 and StrToIp6. Accepts all forms of
+  RFC 4291 section 2.2: full, with one "::", with dotted IPv4 tail
+  (::ffff:1.2.3.4) and with scope id (fe80::1%eth0). }
 
-function IsIP6(const Value: string): Boolean;
+function Ip6Group(const S: string; var Value: Integer): Boolean;
 var
-  TempIP: string;
-  s,t: string;
-  x: integer;
-  partcount: integer;
-  zerocount: integer;
-  First: Boolean;
+  n, c: Integer;
 begin
-  TempIP := Value;
   Result := False;
-  if Value = '::' then
+  if (Length(S) < 1) or (Length(S) > 4) then
+    Exit;
+  Value := 0;
+  for n := 1 to Length(S) do
+  begin
+    case S[n] of
+      '0'..'9': c := Ord(S[n]) - Ord('0');
+      'a'..'f': c := Ord(S[n]) - Ord('a') + 10;
+      'A'..'F': c := Ord(S[n]) - Ord('A') + 10;
+    else
+      Exit;
+    end;
+    Value := Value * 16 + c;
+  end;
+  Result := True;
+end;
+
+function Ip6V4Tail(const S: string; var W1, W2: Integer): Boolean;
+var
+  t, p: string;
+  n, i, v: Integer;
+  b: array[0..3] of Integer;
+begin
+  Result := False;
+  t := S;
+  for n := 0 to 3 do
+  begin
+    if n < 3 then
+    begin
+      i := Pos('.', t);
+      if i = 0 then
+        Exit;
+      p := Copy(t, 1, i - 1);
+      Delete(t, 1, i);
+    end
+    else
+      p := t;
+    if (Length(p) < 1) or (Length(p) > 3) then
+      Exit;
+    v := 0;
+    for i := 1 to Length(p) do
+    begin
+      if (Ord(p[i]) < Ord('0')) or (Ord(p[i]) > Ord('9')) then
+        Exit;
+      v := v * 10 + Ord(p[i]) - Ord('0');
+    end;
+    if v > 255 then
+      Exit;
+    b[n] := v;
+  end;
+  W1 := b[0] * 256 + b[1];
+  W2 := b[2] * 256 + b[3];
+  Result := True;
+end;
+
+{ Parses groups divided by ":" (without "::"). Cnt returns count of 16-bit words. }
+function Ip6Side(const S: string; AllowV4: Boolean; var W: TIp6Words;
+  var Cnt: Integer): Boolean;
+var
+  rest, p: string;
+  i, v, v2: Integer;
+begin
+  Result := False;
+  Cnt := 0;
+  if S = '' then
   begin
     Result := True;
     Exit;
   end;
-  partcount := 0;
-  zerocount := 0;
-  First := True;
-  while tempIP <> '' do
+  rest := S + ':';
+  while rest <> '' do
   begin
-    s := fetch(TempIP, ':');
-    if not(First) and (s = '') then
-      Inc(zerocount);
-    First := False;
-    if zerocount > 1 then
-      break;
-    Inc(partCount);
-    if s = '' then
-      Continue;
-    if partCount > 8 then
-      break;
-    if tempIP = '' then
+    i := Pos(':', rest);
+    p := Copy(rest, 1, i - 1);
+    Delete(rest, 1, i);
+    if Pos('.', p) > 0 then
     begin
-      t := SeparateRight(s, '%');
-      s := SeparateLeft(s, '%');
-      x := StrToIntDef('$' + t, -1);
-      if (x < 0) or (x > $ffff) then
-        break;
+      // IPv4 tail is allowed as the very last part only
+      if (rest <> '') or (not AllowV4) or (Cnt > 6) or
+        (not Ip6V4Tail(p, v, v2)) then
+        Exit;
+      W[Cnt] := v;
+      W[Cnt + 1] := v2;
+      Inc(Cnt, 2);
+    end
+    else
+    begin
+      if (Cnt > 7) or (not Ip6Group(p, v)) then
+        Exit;
+      W[Cnt] := v;
+      Inc(Cnt);
     end;
-    x := StrToIntDef('$' + s, -1);
-    if (x < 0) or (x > $ffff) then
-      break;
-    if tempIP = '' then
-      if not((PartCount = 1) and (ZeroCount = 0)) then
-        Result := True;
   end;
+  Result := True;
+end;
+
+function ParseIp6(const Value: string; var Words: TIp6Words): Boolean;
+var
+  s, head, tail: string;
+  hw, tw: TIp6Words;
+  hc, tc, p, n: Integer;
+begin
+  Result := False;
+  for n := 0 to 7 do
+    Words[n] := 0;
+  s := Value;
+  p := Pos('%', s); // scope id (zone), it is ignored
+  if p > 0 then
+  begin
+    if p = Length(s) then
+      Exit;
+    s := Copy(s, 1, p - 1);
+  end;
+  p := Pos('::', s);
+  if p = 0 then
+  begin
+    if (not Ip6Side(s, True, hw, hc)) or (hc <> 8) then
+      Exit;
+    Words := hw;
+  end
+  else
+  begin
+    head := Copy(s, 1, p - 1);
+    tail := Copy(s, p + 2, MaxInt);
+    if Pos('::', tail) > 0 then
+      Exit;
+    if (not Ip6Side(head, False, hw, hc)) or
+      (not Ip6Side(tail, True, tw, tc)) or (hc + tc > 7) then
+      Exit;
+    for n := 0 to hc - 1 do
+      Words[n] := hw[n];
+    for n := 0 to tc - 1 do
+      Words[8 - tc + n] := tw[n];
+  end;
+  Result := True;
+end;
+
+{==============================================================================}
+
+function IsIP6(const Value: string): Boolean;
+var
+  w: TIp6Words;
+begin
+  Result := ParseIp6(Value, w);
 end;
 
 {==============================================================================}
@@ -194,6 +299,12 @@ var
   s: string;
   i, x: Integer;
 begin
+  // Result has always 4 bytes (callers put it directly to SOCKS and SNMP
+  // packets). Invalid address gives 0.0.0.0 instead of partially parsed garbage.
+  Result := #0#0#0#0;
+  Host := Trim(Host);
+  if not IsIP(Host) then
+    Exit;
   Result := '';
   for x := 0 to 3 do
   begin
@@ -208,15 +319,25 @@ end;
 function StrToIp(value: string): integer;
 var
   s: string;
-  i, x: Integer;
+  x, i: Integer;
+  r: Int64;
 begin
   Result := 0;
+  value := Trim(value);
+  // invalid address (octet > 255, sign, hex, wrong count of parts...) gives 0
+  if not IsIP(value) then
+    Exit;
+  r := 0;
   for x := 0 to 3 do
   begin
     s := Fetch(value, '.');
     i := StrToIntDef(s, 0);
-    Result := (256 * Result) + i;
+    r := (256 * r) + i;
   end;
+  // first octet >= 128 does not fit to signed Integer, wrap it without overflow
+  if r > $7FFFFFFF then
+    r := r - $100000000;
+  Result := Integer(r);
 end;
 
 {==============================================================================}
@@ -266,48 +387,17 @@ end;
 
 function StrToIp6(Value: string): TIp6Bytes;
 var
- IPv6: TIp6Words;
- Index: Integer;
- n: integer;
- b1, b2: byte;
- s: string;
- x: integer;
+  w: TIp6Words;
+  n: Integer;
 begin
   for n := 0 to 15 do
     Result[n] := 0;
-  for n := 0 to 7 do
-    Ipv6[n] := 0;
-  Index := 0;
-  Value := ExpandIP6(value);
-  if value = '' then
-    exit;
-  while Value <> '' do
-  begin
-    if Index > 7 then
-      Exit;
-    s := fetch(value, ':');
-    if s = '@' then
-      break;
-    if s = '' then
+  if ParseIp6(Value, w) then
+    for n := 0 to 7 do
     begin
-      IPv6[Index] := 0;
-    end
-    else
-    begin
-      x := StrToIntDef('$' + s, -1);
-      if (x > 65535) or (x < 0) then
-        Exit;
-      IPv6[Index] := x;
+      Result[n * 2] := w[n] div 256;
+      Result[n * 2 + 1] := w[n] mod 256;
     end;
-    Inc(Index);
-  end;
-  for n := 0 to 7 do
-  begin
-    b1 := ipv6[n] div 256;
-    b2 := ipv6[n] mod 256;
-    Result[n * 2] := b1;
-    Result[(n * 2) + 1] := b2;
-  end;
 end;
 
 {==============================================================================}
@@ -339,9 +429,9 @@ begin
       begin
         zc1 := zc2;
         zr1 := zr2;
-        zc2 := 0;
-        zr2 := [];
       end;
+      zc2 := 0;
+      zr2 := [];
     end;
   end;
   if zc1 < zc2 then

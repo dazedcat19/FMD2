@@ -4,7 +4,7 @@
 
 local API_URL = 'https://api.nexusscanlation.com/api/v1'
 local CDN_URL = 'https://cdn.nexusscanlation.com'
-local ECIES_INFO = 'nexus:lector:v1'
+local ECIES_INFO = 'nexus:lector:v2:'
 local ECE_KEY_INFO = 'Content-Encoding: aes128gcm\x00'
 local ECE_NONCE_INFO = 'Content-Encoding: nonce\x00'
 local PAGE_LIMIT = 50
@@ -65,13 +65,19 @@ local function HkdfSha256(ikm, salt, info, len)
 end
 
 -- Unwrap the `r` field of the chapter response with private scalar.
-local function EciesUnwrap(wrapped, priv)
+local function EciesUnwrap(wrapped, priv, pub, chapid)
 	local blob = crypto.DecodeBase64URL(wrapped)
-	if #blob < 93 or blob:byte(1) ~= 4 then return nil end
+	local eph_start = #blob - 64
+	if eph_start < 17 or blob:byte(eph_start) ~= 4 then return nil end
 
-	local shared = crypto.P256_SharedSecret(priv, blob:sub(1, 65))
-	local key = HkdfSha256(shared, '', ECIES_INFO, 16)
-	local plain = crypto.AESDecryptGCM(blob:sub(78), key, blob:sub(66, 77), '')
+	local eph = blob:sub(eph_start)
+	local shared = crypto.P256_SharedSecret(priv, eph)
+	if shared == '' then return nil end
+
+	local okm = HkdfSha256(shared, eph .. pub, ECIES_INFO .. chapid, 28)
+	local plain = crypto.AESDecryptGCM(blob:sub(1, eph_start - 1), okm:sub(1, 16), okm:sub(17, 28), '')
+	if plain == '' then return nil end
+
 	local json = require 'utils.json'
 	local ok, keys = pcall(json.decode, plain)
 	if not ok then return nil end
@@ -182,13 +188,21 @@ function GetPageNumber()
 	local priv, pub = crypto.P256_GenerateKeyPair()
 
 	HTTP.Reset()
+	HTTP.Headers.Values['Referer'] = MODULE.RootURL .. '/'
 	HTTP.Headers.Values['X-Rs'] = crypto.EncodeBase64URL(pub)
 
 	if not HTTP.GET(u) then return false end
 
 	local x = CreateTXQuery(HTTP.Document)
-	local wrapped = x.XPathString('json(*).data.r')
-	local keys = EciesUnwrap(wrapped, priv)
+	local chapid = x.XPathString('json(*).data.id')
+	local keys = EciesUnwrap(x.XPathString('json(*).data.r'), priv, pub, chapid)
+	if not keys then
+		print('NexusScanlation: Failed to unwrap the page keys')
+		return false
+	end
+
+	local pagekeys = keys.k or {}
+	local seeds = keys.s or {}
 	for v in x.XPath('json(*).data.paginas()').Get() do
 		local img_url = v.GetProperty('url').ToString()
 		local orden = v.GetProperty('orden').ToString()
@@ -196,8 +210,8 @@ function GetPageNumber()
 		local cols = sc.GetProperty('c').ToString()
 		local rows = sc.GetProperty('r').ToString()
 		local ver = sc.GetProperty('v').ToString()
-		local page_key = keys.k[orden] or nil
-		local seed = keys.s[orden] or nil
+		local page_key = pagekeys[orden] or nil
+		local seed = seeds[orden] or nil
 		img_url = img_url
 			.. '#seed=' .. (seed or '0')
 			.. '&cols=' .. cols

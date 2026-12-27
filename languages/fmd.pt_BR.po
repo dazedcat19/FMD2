@@ -832,7 +832,6 @@ msgid "Type to filter modules..."
 msgstr ""
 
 #: tformcheckmodules.tbwebsitesselectall.caption
-#, fuzzy
 msgctxt "tformcheckmodules.tbwebsitesselectall.caption"
 msgid "Select All"
 msgstr "Selecionar Tudo"
@@ -843,6 +842,32 @@ msgstr ""
 
 #: tformcheckmodules.tbwebsitesselectnone.caption
 msgid "Select None"
+msgstr ""
+
+#: tformcheckmodules.vtmodules.header.columns[1].text
+msgid "Module Name"
+msgstr ""
+
+#: tformcheckmodules.vtmodules.header.columns[2].text
+msgctxt "tformcheckmodules.vtmodules.header.columns[2].text"
+msgid "Filename"
+msgstr ""
+
+#: tformcheckmodules.vtmodules.header.columns[3].text
+msgid "CheckSite"
+msgstr ""
+
+#: tformcheckmodules.vtmodules.header.columns[4].text
+msgid "CheckChapter"
+msgstr ""
+
+#: tformcheckmodules.vtmodules.header.columns[5].text
+msgctxt "tformcheckmodules.vtmodules.header.columns[5].text"
+msgid "Status"
+msgstr "Status"
+
+#: tformcheckmodules.vtmodules.header.columns[6].text
+msgid "Details"
 msgstr ""
 
 #: tformdroptarget.miaddtofavorites.caption
@@ -943,6 +968,7 @@ msgid "Show update warning"
 msgstr "Mostrar aviso de atualização"
 
 #: tluamodulesupdaterform.vtluamodulesrepos.header.columns[0].text
+msgctxt "tluamodulesupdaterform.vtluamodulesrepos.header.columns[0].text"
 msgid "Filename"
 msgstr "Nome do arquivo"
 
@@ -1806,7 +1832,6 @@ msgid "Title"
 msgstr "Título"
 
 #: tmainform.lbimageconversionhint.caption
-#, fuzzy
 msgctxt "tmainform.lbimageconversionhint.caption"
 msgid "[?]"
 msgstr "[?]"
@@ -1817,7 +1842,6 @@ msgid "Image Compression type"
 msgstr ""
 
 #: tmainform.lbimagemagickhint.caption
-#, fuzzy
 msgctxt "tmainform.lbimagemagickhint.caption"
 msgid "[?]"
 msgstr "[?]"
@@ -2632,7 +2656,6 @@ msgid "Save to"
 msgstr "Salvar em"
 
 #: tmainform.vtfavorites.header.columns[6].text
-#, fuzzy
 msgctxt "tmainform.vtfavorites.header.columns[6].text"
 msgid "Date added"
 msgstr "Adicionado"

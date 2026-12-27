@@ -1,5 +1,5 @@
 {==============================================================================|
-| Project : Ararat Synapse                                       | 003.005.001 |
+| Project : Ararat Synapse                                       | 003.006.000 |
 |==============================================================================|
 | Content: SMTP client                                                         |
 |==============================================================================|
@@ -96,13 +96,23 @@ type
     FAutoTLS: Boolean;
     FFullSSL: Boolean;
     procedure EnhancedCode(const Value: string);
-    function ReadResult: Integer;
     function AuthLogin: Boolean;
     function AuthCram: Boolean;
     function AuthPlain: Boolean;
-    function Helo: Boolean;
-    function Ehlo: Boolean;
+  protected
+    {:Read (possibly multiline) server response and fill @link(ResultCode),
+     @link(ResultString), @link(FullResult) and EnhCode properties.}
+    function ReadResult: Integer;
+    {:Old HELO greeting. Used as fallback when @link(Ehlo) fails. Descendant can
+     return @false to disable this fallback.}
+    function Helo: Boolean; virtual;
+    {:Extended greeting. Descendants for SMTP-like protocols can send their own
+     greeting command (LMTP uses LHLO).}
+    function Ehlo: Boolean; virtual;
     function Connect: Boolean;
+    {:Send DATA command, wait for 354 and transmit message data including the
+     terminating dot. Does not read the final response(s) after the dot!}
+    function SendMailContent(const Value: TStrings): Boolean;
   public
     constructor Create;
     destructor Destroy; override;
@@ -120,7 +130,7 @@ type
 
     {:Send RSET SMTP command for reset SMTP session. If all OK, result is @true,
      else result is @false.}
-    function Reset: Boolean;
+    function Reset: Boolean; virtual;
 
     {:Send NOOP SMTP command for keep SMTP session. If all OK, result is @true,
      else result is @false.}
@@ -131,15 +141,15 @@ type
 
      If size not 0 and remote server can handle SIZE parameter, append SIZE
      parameter to request. If all OK, result is @true, else result is @false.}
-    function MailFrom(const Value: string; Size: Integer): Boolean;
+    function MailFrom(const Value: string; Size: Integer): Boolean; virtual;
 
     {:Send RCPT TO SMTP command for set receiver e-mail address. It cannot be an
      empty string. If all OK, result is @true, else result is @false.}
-    function MailTo(const Value: string): Boolean;
+    function MailTo(const Value: string): Boolean; virtual;
 
     {:Send DATA SMTP command and transmit message data. If all OK, result is
      @true, else result is @false.}
-    function MailData(const Value: Tstrings): Boolean;
+    function MailData(const Value: Tstrings): Boolean; virtual;
 
     {:Send ETRN SMTP command for start sending of remote queue for domain in
      Value. If all OK, result is @true, else result is @false.}
@@ -509,6 +519,13 @@ begin
 end;
 
 function TSMTPSend.MailData(const Value: TStrings): Boolean;
+begin
+  Result := SendMailContent(Value);
+  if Result then
+    Result := ReadResult div 100 = 2;
+end;
+
+function TSMTPSend.SendMailContent(const Value: TStrings): Boolean;
 var
   n: Integer;
   s: string;
@@ -537,7 +554,13 @@ begin
   if t <> '' then
     FSock.SendString(t);
   FSock.SendString('.' + CRLF);
-  Result := ReadResult div 100 = 2;
+  Result := FSock.LastError = 0;
+  if not Result then
+  begin
+    // same state as failed ReadResult, as before refactoring
+    FResultCode := 0;
+    FResultString := '';
+  end;
 end;
 
 function TSMTPSend.Etrn(const Value: string): Boolean;

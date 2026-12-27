@@ -1,5 +1,5 @@
 {==============================================================================|
-| Project : Ararat Synapse                                       | 001.000.004 |
+| Project : Ararat Synapse                                       | 001.000.005 |
 |==============================================================================|
 | Content: SSL support by OpenSSL 3.0                                          |
 |==============================================================================|
@@ -178,6 +178,7 @@ const
   SSL_OP_NO_SSLv3 = $02000000;
   SSL_OP_NO_TLSv1 = $04000000;
   SSL_OP_ALL = $000FFFFF;
+  SSL_OP_IGNORE_UNEXPECTED_EOF = $00000080; //OpenSSL 3.0+
   SSL_VERIFY_NONE = $00;
   SSL_VERIFY_PEER = $01;
 
@@ -255,6 +256,8 @@ var
   function SslMethodTLS:PSSL_METHOD;
   function SslCtxUsePrivateKey(ctx: PSSL_CTX; pkey: SslPtr):Integer;
   function SslCtxUsePrivateKeyASN1(pk: integer; ctx: PSSL_CTX; d: AnsiString; len: integer):Integer;
+  {:Load private key of any type (RSA, EC, EdDSA...) from ASN1 DER string.}
+  function SslCtxUsePrivateKeyDER(ctx: PSSL_CTX; const d: AnsiString):Integer;
 //  function SslCtxUsePrivateKeyFile(ctx: PSSL_CTX; const _file: PChar; _type: Integer):Integer;
   function SslCtxUsePrivateKeyFile(ctx: PSSL_CTX; const _file: AnsiString; _type: Integer):Integer;
   function SslCtxUseCertificate(ctx: PSSL_CTX; x: SslPtr):Integer;
@@ -269,6 +272,7 @@ var
   function SslCtxLoadVerifyLocations(ctx: PSSL_CTX; const CAfile: AnsiString; const CApath: AnsiString):Integer;
   function SslCtxSetDefaultVerifyPaths(ctx: PSSL_CTX): Integer;
   function SslCtxCtrl(ctx: PSSL_CTX; cmd: integer; larg: integer; parg: SslPtr): integer;
+  function SslCtxSetOptions(ctx: PSSL_CTX; op: Int64): Int64;
   function SslNew(ctx: PSSL_CTX):PSSL;
   procedure SslFree(ssl: PSSL);
   function SslAccept(ssl: PSSL):Integer;
@@ -389,6 +393,7 @@ type
   TSslCtxLoadVerifyLocations = function(ctx: PSSL_CTX; const CAfile: PAnsiChar; const CApath: PAnsiChar):Integer; cdecl;
   TSslCtxSetDefaultVerifyPaths = function (ctx: PSSL_CTX): Integer; cdecl;
   TSslCtxCtrl = function(ctx: PSSL_CTX; cmd: integer; larg: integer; parg: SslPtr): integer; cdecl;
+  TSslCtxSetOptions = function(ctx: PSSL_CTX; op: Int64): Int64; cdecl;
   TSslNew = function(ctx: PSSL_CTX):PSSL; cdecl;
   TSslFree = procedure(ssl: PSSL); cdecl;
   TSslAccept = function(ssl: PSSL):Integer; cdecl;
@@ -428,7 +433,7 @@ type
   TX509NameOneline = function(a: PX509_NAME; buf: PAnsiChar; size: Integer):PAnsiChar; cdecl;
   TX509GetSubjectName = function(a: PX509):PX509_NAME; cdecl;
   TX509GetIssuerName = function(a: PX509):PX509_NAME; cdecl;
-  TX509NameHash = function(x: PX509_NAME):Cardinal; cdecl;
+  TX509NameHash = function(x: PX509_NAME; libctx: SslPtr; propq: PAnsiChar; ok: PInteger):Cardinal; cdecl;
   TX509Digest = function(data: PX509; _type: PEVP_MD; md: PAnsiChar; len: PInteger):Integer; cdecl;
   TX509print = function(b: PBIO; a: PX509): integer; cdecl;
   TX509SetVersion = function(x: PX509; version: integer): integer; cdecl;
@@ -458,6 +463,7 @@ type
   Td2iPKCS12bio = function(b:PBIO; Pkcs12: SslPtr): SslPtr; cdecl;
   TPKCS12parse = function(p12: SslPtr; pass: PAnsiChar; var pkey, cert, ca: SslPtr): integer; cdecl;
   TPKCS12free = procedure(p12: SslPtr); cdecl;
+  Td2iPrivateKeyBio = function(b: PBIO; a: SslPtr): EVP_PKEY; cdecl;
   TRsaGenerateKey = function(bits, e: integer; callback: PFunction; cb_arg: SslPtr): PRSA; cdecl;
   TAsn1UtctimeNew = function: PASN1_UTCTIME; cdecl;
   TAsn1UtctimeFree = procedure(a: PASN1_UTCTIME); cdecl;
@@ -495,6 +501,7 @@ var
   _SslCtxLoadVerifyLocations: TSslCtxLoadVerifyLocations = nil;
   _SslCtxSetDefaultVerifyPaths: TSslCtxSetDefaultVerifyPaths = nil;
   _SslCtxCtrl: TSslCtxCtrl = nil;
+  _SslCtxSetOptions: TSslCtxSetOptions = nil;
   _SslNew: TSslNew = nil;
   _SslFree: TSslFree = nil;
   _SslAccept: TSslAccept = nil;
@@ -560,6 +567,7 @@ var
   _d2iPKCS12bio: Td2iPKCS12bio = nil;
   _PKCS12parse: TPKCS12parse = nil;
   _PKCS12free: TPKCS12free = nil;
+  _d2iPrivateKeyBio: Td2iPrivateKeyBio = nil;
   _RsaGenerateKey: TRsaGenerateKey = nil;
   _Asn1UtctimeNew: TAsn1UtctimeNew = nil;
   _Asn1UtctimeFree: TAsn1UtctimeFree = nil;
@@ -644,6 +652,31 @@ begin
     Result := 0;
 end;
 
+function SslCtxUsePrivateKeyDER(ctx: PSSL_CTX; const d: AnsiString):Integer;
+var
+  b: PBIO;
+  pk: EVP_PKEY;
+begin
+  Result := 0;
+  if (d = '') or not (InitSSLInterface and Assigned(_d2iPrivateKeyBio)) then
+    Exit;
+  b := BioNew(BioSMem);
+  if b = nil then
+    Exit;
+  try
+    BioWrite(b, d, Length(d));
+    pk := _d2iPrivateKeyBio(b, nil); //autodetect key type
+    if pk <> nil then
+    try
+      Result := SslCtxUsePrivateKey(ctx, pk); //context holds own reference
+    finally
+      EvpPkeyFree(pk);
+    end;
+  finally
+    BioFreeAll(b);
+  end;
+end;
+
 //function SslCtxUsePrivateKeyFile(ctx: PSSL_CTX; const _file: PChar; _type: Integer):Integer;
 function SslCtxUsePrivateKeyFile(ctx: PSSL_CTX; const _file: AnsiString; _type: Integer):Integer;
 begin
@@ -721,6 +754,14 @@ begin
       Result := _SslCtxSetDefaultVerifyPaths(ctx)
     else
       Result := 0;
+end;
+
+function SslCtxSetOptions(ctx: PSSL_CTX; op: Int64): Int64;
+begin
+  if InitSSLInterface and Assigned(_SslCtxSetOptions) then
+    Result := _SslCtxSetOptions(ctx, op)
+  else
+    Result := 0;
 end;
 
 function SslCtxCtrl(ctx: PSSL_CTX; cmd: integer; larg: integer; parg: SslPtr): integer;
@@ -958,7 +999,7 @@ end;
 function X509NameHash(x: PX509_NAME):Cardinal;
 begin
   if InitSSLInterface and Assigned(_X509NameHash) then
-    Result := _X509NameHash(x)
+    Result := _X509NameHash(x, nil, nil, nil)
   else
     Result := 0;
 end;
@@ -1349,9 +1390,8 @@ begin
         _SslMethodTLS := GetProcAddr(SSLLibHandle, 'TLS_method');
         _SslCtxUsePrivateKey := GetProcAddr(SSLLibHandle, 'SSL_CTX_use_PrivateKey');
         _SslCtxUsePrivateKeyASN1 := GetProcAddr(SSLLibHandle, 'SSL_CTX_use_PrivateKey_ASN1');
-        //use SSL_CTX_use_RSAPrivateKey_file instead SSL_CTX_use_PrivateKey_file,
-        //because SSL_CTX_use_PrivateKey_file not support DER format. :-O
-        _SslCtxUsePrivateKeyFile := GetProcAddr(SSLLibHandle, 'SSL_CTX_use_RSAPrivateKey_file');
+        //SSL_CTX_use_PrivateKey_file supports PEM and DER and all key types (RSA, EC, EdDSA...)
+        _SslCtxUsePrivateKeyFile := GetProcAddr(SSLLibHandle, 'SSL_CTX_use_PrivateKey_file');
         _SslCtxUseCertificate := GetProcAddr(SSLLibHandle, 'SSL_CTX_use_certificate');
         _SslCtxUseCertificateASN1 := GetProcAddr(SSLLibHandle, 'SSL_CTX_use_certificate_ASN1');
         _SslCtxUseCertificateFile := GetProcAddr(SSLLibHandle, 'SSL_CTX_use_certificate_file');
@@ -1362,6 +1402,7 @@ begin
         _SslCtxLoadVerifyLocations := GetProcAddr(SSLLibHandle, 'SSL_CTX_load_verify_locations');
         _SslCtxSetDefaultVerifyPaths := GetProcAddr(SSLLibHandle, 'SSL_CTX_set_default_verify_paths');
         _SslCtxCtrl := GetProcAddr(SSLLibHandle, 'SSL_CTX_ctrl');
+        _SslCtxSetOptions := GetProcAddr(SSLLibHandle, 'SSL_CTX_set_options');
         _SslNew := GetProcAddr(SSLLibHandle, 'SSL_new');
         _SslFree := GetProcAddr(SSLLibHandle, 'SSL_free');
         _SslAccept := GetProcAddr(SSLLibHandle, 'SSL_accept');
@@ -1397,7 +1438,7 @@ begin
         _X509NameOneline := GetProcAddr(SSLUtilHandle, 'X509_NAME_oneline');
         _X509GetSubjectName := GetProcAddr(SSLUtilHandle, 'X509_get_subject_name');
         _X509GetIssuerName := GetProcAddr(SSLUtilHandle, 'X509_get_issuer_name');
-        _X509NameHash := GetProcAddr(SSLUtilHandle, 'X509_NAME_hash');
+        _X509NameHash := GetProcAddr(SSLUtilHandle, 'X509_NAME_hash_ex');
         _X509Digest := GetProcAddr(SSLUtilHandle, 'X509_digest');
         _X509print := GetProcAddr(SSLUtilHandle, 'X509_print');
         _X509SetVersion := GetProcAddr(SSLUtilHandle, 'X509_set_version');
@@ -1426,6 +1467,7 @@ begin
         _d2iPKCS12bio := GetProcAddr(SSLUtilHandle, 'd2i_PKCS12_bio');
         _PKCS12parse := GetProcAddr(SSLUtilHandle, 'PKCS12_parse');
         _PKCS12free := GetProcAddr(SSLUtilHandle, 'PKCS12_free');
+        _d2iPrivateKeyBio := GetProcAddr(SSLUtilHandle, 'd2i_PrivateKey_bio');
         _RsaGenerateKey := GetProcAddr(SSLUtilHandle, 'RSA_generate_key');
         _Asn1UtctimeNew := GetProcAddr(SSLUtilHandle, 'ASN1_UTCTIME_new');
         _Asn1UtctimeFree := GetProcAddr(SSLUtilHandle, 'ASN1_UTCTIME_free');
@@ -1434,7 +1476,7 @@ begin
         _i2dX509bio := GetProcAddr(SSLUtilHandle, 'i2d_X509_bio');
         _d2iX509bio := GetProcAddr(SSLUtilHandle, 'd2i_X509_bio'); {pf}
         _PEMReadBioX509 := GetProcAddr(SSLUtilHandle, 'PEM_read_bio_X509'); {pf}
-        _SkX509PopFree := GetProcAddr(SSLUtilHandle, 'SK_X509_POP_FREE'); {pf}
+        _SkX509PopFree := GetProcAddr(SSLUtilHandle, 'OPENSSL_sk_pop_free'); {pf}
         _i2dPrivateKeyBio := GetProcAddr(SSLUtilHandle, 'i2d_PrivateKey_bio');
 
         // 3DES functions
@@ -1505,6 +1547,7 @@ begin
     _SslCtxSetDefaultPasswdCbUserdata := nil;
     _SslCtxLoadVerifyLocations := nil;
     _SslCtxCtrl := nil;
+    _SslCtxSetOptions := nil;
     _SslNew := nil;
     _SslFree := nil;
     _SslAccept := nil;
@@ -1561,6 +1604,7 @@ begin
     _d2iPKCS12bio := nil;
     _PKCS12parse := nil;
     _PKCS12free := nil;
+    _d2iPrivateKeyBio := nil;
     _RsaGenerateKey := nil;
     _Asn1UtctimeNew := nil;
     _Asn1UtctimeFree := nil;

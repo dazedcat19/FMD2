@@ -1,5 +1,5 @@
 {==============================================================================|
-| Project : Ararat Synapse                                       | 001.002.000 |
+| Project : Ararat Synapse                                       | 001.003.000 |
 |==============================================================================|
 | Content: SSL support by OpenSSL                                              |
 |==============================================================================|
@@ -101,6 +101,8 @@ type
     Fctx: PSSL_CTX;
     FReuseSession: PSSL_SESSION;
     function SSLCheck: Boolean;
+    procedure SetIOError(err: integer);
+    function WaitIO(err: integer): boolean;
     function SetSslKeys: boolean;
     function Init(server:Boolean): Boolean;
     function DeInit: Boolean;
@@ -382,7 +384,7 @@ begin
         if SslCtxUsePrivateKeyFile(FCtx, FPrivateKeyFile, SSL_FILETYPE_ASN1) <> 1 then
           Exit;
     if FPrivateKey <> '' then
-      if SslCtxUsePrivateKeyASN1(EVP_PKEY_RSA, FCtx, FPrivateKey, length(FPrivateKey)) <> 1 then
+      if SslCtxUsePrivateKeyDER(FCtx, FPrivateKey) <> 1 then
         Exit;
     SSLCheck;
     if FCertCAFile <> '' then
@@ -407,7 +409,7 @@ begin
     if FPFX <> '' then
       if not LoadPFX(FPfx) then
         Exit;
-    if (FCertCAFile = '') and (FPFXfile = '') and (FPFX = '') then;
+    if (FCertCAFile = '') and (FPFXfile = '') and (FPFX = '') then
       if SslCtxSetDefaultVerifyPaths(FCtx) <> 1 then
         Exit;
     SSLCheck;
@@ -461,6 +463,10 @@ begin
           SslCtxCtrl(Fctx, SSL_CTRL_SET_MAX_PROTO_VERSION, TLS1_3_VERSION, nil);
         end;
     end;
+    //peer closing connection without TLS close_notify is reported as regular EOF,
+    //same as closing of plain TCP socket. Protocols
+    //with own message framing still detect truncated data.
+    SslCtxSetOptions(Fctx, SSL_OP_IGNORE_UNEXPECTED_EOF);
     s := FCiphers;
     SslCtxSetCipherList(Fctx, s);
     if FVerifyCert then
@@ -627,16 +633,59 @@ begin
   Result := True;
 end;
 
+procedure TSSLOpenSSL3.SetIOError(err: integer);
+var
+  e: integer;
+  s: AnsiString;
+begin
+  //keep SSL_get_error code in LastError (as before), add description from OpenSSL error queue
+  FLastError := err;
+  e := ErrGetError;
+  ErrClearError;
+  if e <> 0 then
+  begin
+    s := StringOfChar(#0, 256);
+    ErrErrorString(e, s, Length(s));
+    FLastErrorDesc := s;
+  end;
+end;
+
+function TSSLOpenSSL3.WaitIO(err: integer): boolean;
+begin
+  //Called when SSL_read/SSL_write returns SSL_ERROR_WANT_READ or SSL_ERROR_WANT_WRITE.
+  //Result @true = socket is ready, repeat SSL operation.
+  Result := false;
+  //Blocking socket: OpenSSL returns WANT_* only when socket timeout
+  //(SetRecvTimeout/SetSendTimeout) expired. Report it as timeout, do not retry.
+  if not FSocket.NonBlockMode then
+    Exit;
+  //Non-blocking socket: wait for socket (same timeout as for non-SSL send).
+  if err = SSL_ERROR_WANT_READ then
+    Result := FSocket.CanRead(FSocket.NonblockSendTimeout)
+  else
+    if err = SSL_ERROR_WANT_WRITE then
+      Result := FSocket.CanWrite(FSocket.NonblockSendTimeout);
+end;
+
 function TSSLOpenSSL3.SendBuffer(Buffer: TMemory; Len: Integer): Integer;
 var
   err: integer;
 begin
   FLastError := 0;
   FLastErrorDesc := '';
+  ErrClearError; //OpenSSL requires empty error queue before SSL_get_error
   repeat
     Result := SslWrite(FSsl, Buffer , Len);
     err := SslGetError(FSsl, Result);
-  until (err <> SSL_ERROR_WANT_READ) and (err <> SSL_ERROR_WANT_WRITE);
+  until ((err <> SSL_ERROR_WANT_READ) and (err <> SSL_ERROR_WANT_WRITE))
+    or not WaitIO(err);
+  if (err = SSL_ERROR_WANT_READ) or (err = SSL_ERROR_WANT_WRITE) then
+  begin
+    Result := 0;
+    FLastError := err;
+    FLastErrorDesc := 'SSL timeout';
+  end
+  else
   if err = SSL_ERROR_ZERO_RETURN then
   begin
     Result := 0;
@@ -644,7 +693,7 @@ begin
   end
   else
     if (err <> 0) then
-      FLastError := err;
+      SetIOError(err);
 end;
 
 function TSSLOpenSSL3.RecvBuffer(Buffer: TMemory; Len: Integer): Integer;
@@ -653,10 +702,19 @@ var
 begin
   FLastError := 0;
   FLastErrorDesc := '';
+  ErrClearError; //OpenSSL requires empty error queue before SSL_get_error
   repeat
     Result := SslRead(FSsl, Buffer , Len);
     err := SslGetError(FSsl, Result);
-  until (err <> SSL_ERROR_WANT_READ) and (err <> SSL_ERROR_WANT_WRITE);
+  until ((err <> SSL_ERROR_WANT_READ) and (err <> SSL_ERROR_WANT_WRITE))
+    or not WaitIO(err);
+  if (err = SSL_ERROR_WANT_READ) or (err = SSL_ERROR_WANT_WRITE) then
+  begin
+    Result := 0;
+    FLastError := err;
+    FLastErrorDesc := 'SSL timeout';
+  end
+  else
   if err = SSL_ERROR_ZERO_RETURN then
   begin
     Result := 0;
@@ -664,7 +722,7 @@ begin
   end
   else
     if (err <> 0) then
-      FLastError := err;
+      SetIOError(err);
 end;
 
 function TSSLOpenSSL3.WaitingData: Integer;

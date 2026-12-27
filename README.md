@@ -12,8 +12,8 @@ This is an active fork of the Free Manga Downloader which is a free open source 
 ## Download
 
 [![Latest release](https://img.shields.io/github/release/dazedcat19/FMD2?style=for-the-badge)](https://github.com/dazedcat19/FMD2/releases/latest)  
-[![Download latest release (Win32)](https://img.shields.io/github/downloads/dazedcat19/FMD2/latest/fmd_2.0.34.5_i386-win32.7z?style=for-the-badge&label=Win32)](https://github.com/dazedcat19/FMD2/releases/download/2.0.34.5/fmd_2.0.34.5_i386-win32.7z)
-[![Download latest release (Win64)](https://img.shields.io/github/downloads/dazedcat19/FMD2/latest/fmd_2.0.34.5_x86_64-win64.7z?style=for-the-badge&label=Win64)](https://github.com/dazedcat19/FMD2/releases/download/2.0.34.5/fmd_2.0.34.5_x86_64-win64.7z)
+[![Download latest release (Win32)](https://img.shields.io/github/downloads/dazedcat19/FMD2/latest/fmd_2.0.35.0_i386-win32.7z?style=for-the-badge&label=Win32)](https://github.com/dazedcat19/FMD2/releases/download/2.0.35.0/fmd_2.0.35.0_i386-win32.7z)
+[![Download latest release (Win64)](https://img.shields.io/github/downloads/dazedcat19/FMD2/latest/fmd_2.0.35.0_x86_64-win64.7z?style=for-the-badge&label=Win64)](https://github.com/dazedcat19/FMD2/releases/download/2.0.35.0/fmd_2.0.35.0_x86_64-win64.7z)
 
 <details>
   <summary>
@@ -80,7 +80,7 @@ Some other external 3rd party tools and libraries are used as well:
 - [![OpenSSL](https://img.shields.io/badge/OpenSSL-3.6.5-Blue?style=plastic&color=blue)](https://www.openssl.org/)  
 - [![SQLite](https://img.shields.io/badge/SQLite-3.55.0-Blue?style=plastic&color=blue)](https://www.sqlite.org/)  
 - [![PCRE2](https://img.shields.io/badge/PCRE2-10.50-Blue?style=plastic&color=blue)](https://pcre2project.github.io/pcre2/)  
-- [![Zstd](https://img.shields.io/badge/Zstd-1.6.0-Blue?style=plastic&color=blue)](https://facebook.github.io/zstd/)  
+- [![Zstd](https://img.shields.io/badge/Zstd-1.6.0-Blue?style=plastic&color=blue)](https://meta.github.io/zstd/)  
 - [![lua-protobuf](https://img.shields.io/badge/lua--protobuf-0.5.3-Blue?style=plastic&color=blue)](https://github.com/starwing/lua-protobuf)
 - [![7-Zip](https://img.shields.io/badge/7--Zip%20(Standalone)-19.00-Blue?style=plastic&color=blue)](https://www.7-zip.org)  
   

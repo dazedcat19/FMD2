@@ -785,6 +785,32 @@ msgstr ""
 msgid "Select None"
 msgstr ""
 
+#: tformcheckmodules.vtmodules.header.columns[1].text
+msgid "Module Name"
+msgstr ""
+
+#: tformcheckmodules.vtmodules.header.columns[2].text
+msgctxt "tformcheckmodules.vtmodules.header.columns[2].text"
+msgid "Filename"
+msgstr ""
+
+#: tformcheckmodules.vtmodules.header.columns[3].text
+msgid "CheckSite"
+msgstr ""
+
+#: tformcheckmodules.vtmodules.header.columns[4].text
+msgid "CheckChapter"
+msgstr ""
+
+#: tformcheckmodules.vtmodules.header.columns[5].text
+msgctxt "tformcheckmodules.vtmodules.header.columns[5].text"
+msgid "Status"
+msgstr ""
+
+#: tformcheckmodules.vtmodules.header.columns[6].text
+msgid "Details"
+msgstr ""
+
 #: tformdroptarget.miaddtofavorites.caption
 msgctxt "tformdroptarget.miaddtofavorites.caption"
 msgid "Add to favorites"
@@ -883,6 +909,7 @@ msgid "Show update warning"
 msgstr ""
 
 #: tluamodulesupdaterform.vtluamodulesrepos.header.columns[0].text
+msgctxt "tluamodulesupdaterform.vtluamodulesrepos.header.columns[0].text"
 msgid "Filename"
 msgstr ""
 

@@ -15,7 +15,7 @@ msgstr ""
 #: brotlidec.serrloadfailed
 #, object-pascal-format
 msgid "Can not load Brotli compression library \"%s\". Check your installation."
-msgstr ""
+msgstr "Tidak dapat memuat pustaka kompresi Brotli \"%s\". Periksa instalasi Anda."
 
 #: checkupdate.rs_btncheckupdates
 msgctxt "checkupdate.rs_btncheckupdates"
@@ -310,12 +310,16 @@ msgid ""
 "Files exist in the current save location.\n"
 "Do you want to move them to the new location?"
 msgstr ""
+"Terdapat berkas di lokasi penyimpanan saat ini.\n"
+"Apakah Anda ingin memindahkannya ke lokasi baru?"
 
 #: frmmain.rs_dlgmovesavetofilesmulti
 msgid ""
 "Some favorites have files in their current save locations.\n"
 "Do you want to move them to the new locations?"
 msgstr ""
+"Beberapa entri kesukaan memiliki berkas di lokasi penyimpanan saat ini.\n"
+"Apakah Anda ingin memindahkannya ke lokasi yang baru?"
 
 #: frmmain.rs_dlgquit
 msgid "Are you sure you want to exit?"
@@ -854,6 +858,32 @@ msgstr "Balik centang"
 msgid "Select None"
 msgstr "Hapus semua centang"
 
+#: tformcheckmodules.vtmodules.header.columns[1].text
+msgid "Module Name"
+msgstr "Nama modul"
+
+#: tformcheckmodules.vtmodules.header.columns[2].text
+msgctxt "tformcheckmodules.vtmodules.header.columns[2].text"
+msgid "Filename"
+msgstr "Nama berkas"
+
+#: tformcheckmodules.vtmodules.header.columns[3].text
+msgid "CheckSite"
+msgstr "CheckSite"
+
+#: tformcheckmodules.vtmodules.header.columns[4].text
+msgid "CheckChapter"
+msgstr "CheckChapter"
+
+#: tformcheckmodules.vtmodules.header.columns[5].text
+msgctxt "tformcheckmodules.vtmodules.header.columns[5].text"
+msgid "Status"
+msgstr "Status"
+
+#: tformcheckmodules.vtmodules.header.columns[6].text
+msgid "Details"
+msgstr "Rincian"
+
 #: tformdroptarget.miaddtofavorites.caption
 msgctxt "tformdroptarget.miaddtofavorites.caption"
 msgid "Add to favorites"
@@ -952,6 +982,7 @@ msgid "Show update warning"
 msgstr "Tampilkan peringatan pemutakhiran"
 
 #: tluamodulesupdaterform.vtluamodulesrepos.header.columns[0].text
+msgctxt "tluamodulesupdaterform.vtluamodulesrepos.header.columns[0].text"
 msgid "Filename"
 msgstr "Nama berkas"
 
@@ -1057,11 +1088,11 @@ msgstr "<tidak ada>"
 
 #: tmainform.cbimagemagickcompression.text
 msgid "None"
-msgstr ""
+msgstr "None"
 
 #: tmainform.cbimagemagicksaveas.text
 msgid "JPEG"
-msgstr ""
+msgstr "JPEG"
 
 #: tmainform.cbonlynew.caption
 msgid "Search only new manga"
@@ -1817,7 +1848,6 @@ msgid "Title"
 msgstr "Judul"
 
 #: tmainform.lbimageconversionhint.caption
-#, fuzzy
 msgctxt "tmainform.lbimageconversionhint.caption"
 msgid "[?]"
 msgstr "[?]"
@@ -2206,7 +2236,7 @@ msgstr "Ubah lokasi penyimpanan"
 
 #: tmainform.mifavoritescheckmissingchapters.caption
 msgid "Check for missing chapters"
-msgstr ""
+msgstr "Periksa bab yang hilang"
 
 #: tmainform.mifavoriteschecknewchapter.caption
 msgctxt "tmainform.mifavoriteschecknewchapter.caption"
@@ -2874,7 +2904,7 @@ msgstr "Pemeriksaan kesukaan sedang berjalan!"
 
 #: ufavoritesmanager.rs_dlgmissingchaptercaption
 msgid "Found missing chapter(s)"
-msgstr ""
+msgstr "Ditemukan bab yang hilang"
 
 #: ufavoritesmanager.rs_dlgnewchaptercaption
 msgctxt "ufavoritesmanager.rs_dlgnewchaptercaption"
@@ -2884,7 +2914,7 @@ msgstr "Ditemukan bab baru"
 #: ufavoritesmanager.rs_favoritehasmissingchapter
 #, object-pascal-format
 msgid "%s <%s> has %d missing chapter(s)."
-msgstr ""
+msgstr "%s <%s> terdapat %d bab yang hilang."
 
 #: ufavoritesmanager.rs_favoritehasnewchapter
 #, object-pascal-format
@@ -2899,7 +2929,7 @@ msgstr "%d komik yang sudah tamat akan dihapus:"
 #: ufavoritesmanager.rs_lblmissingchapterfound
 #, object-pascal-format
 msgid "Found %d missing chapter(s) from %d manga(s):"
-msgstr ""
+msgstr "Ditemukan %d bab yang hilang dari %d komik:"
 
 #: ufavoritesmanager.rs_lblnewchapterfound
 #, object-pascal-format
@@ -2976,10 +3006,10 @@ msgstr "Memutakhirkan daftar"
 #: webp.serrloadfailed
 #, object-pascal-format
 msgid "Can not load WebP codec library \"%s\". Check your installation."
-msgstr "Tidak dapat memuat pustaka kodek WebP \"%s\". Periksa instalasi Anda."
+msgstr "Tidak dapat memuat pustaka WebP \"%s\". Periksa instalasi Anda."
 
 #: zstddec.serrloadfailed
 #, object-pascal-format
 msgid "Can not load Zstd compression library \"%s\". Check your installation."
-msgstr ""
+msgstr "Tidak dapat memuat pustaka kompresi Zstd \"%s\". Periksa instalasi Anda."
 

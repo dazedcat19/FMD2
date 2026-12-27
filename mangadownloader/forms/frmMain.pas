@@ -1246,8 +1246,8 @@ begin
 
   if IsDarkModeEnabled then
   begin
-    TryEnforceDarkStyleForCtrl(rmAbout);
-    TryEnforceDarkStyleForCtrl(rmInformation);
+    rmAbout.BorderStyle := bsNone;
+    rmInformation.BorderStyle := bsNone;
   end;
 
   // load about
