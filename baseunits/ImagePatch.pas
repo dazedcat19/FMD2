@@ -33,7 +33,7 @@ implementation
 
 uses
   base64, FPImage, FPReadJPEG, FPReadPNG, FPWriteJPEG, FPWritePNG,
-  MemBitmap, webp, MultiLog;
+  ImgInfos, MemBitmap, webp, ImageMagickManager, MultiLog;
 
 constructor TImagePatch.Create;
 begin
@@ -65,13 +65,54 @@ begin
   FItems[n].Data := DecodeStringBase64(ABase64Data);
 end;
 
-function DecodeToMem(const AData: String; out AIsJpeg: Boolean): TMemBitmap;
+function ConvertedBlobMatchesFormat(AStream: TStream; const AExt: String): Boolean;
+var
+  Hdr: array[0..11] of Byte;
+  N: Integer;
+  E: String;
+begin
+  Result := False;
+  E := LowerCase(AExt);
+  if (AStream = nil) or (AStream.Size < 2) then
+    Exit;
+  AStream.Position := 0;
+  N := AStream.Read(Hdr, SizeOf(Hdr));
+  if N < 2 then
+    Exit;
+  if E = 'webp' then
+    Result := (N >= 12) and (Hdr[0] = Ord('R')) and (Hdr[1] = Ord('I')) and
+      (Hdr[2] = Ord('F')) and (Hdr[3] = Ord('F')) and (Hdr[8] = Ord('W')) and
+      (Hdr[9] = Ord('E')) and (Hdr[10] = Ord('B')) and (Hdr[11] = Ord('P'))
+  else if E = 'png' then
+    Result := (Hdr[0] = $89) and (Hdr[1] = Ord('P')) and (Hdr[2] = Ord('N')) and (Hdr[3] = Ord('G'))
+  else if E = 'jpg' then
+    Result := (Hdr[0] = $FF) and (Hdr[1] = $D8)
+  else if E = 'gif' then
+    Result := (Hdr[0] = Ord('G')) and (Hdr[1] = Ord('I')) and (Hdr[2] = Ord('F'))
+  else if E = 'bmp' then
+    Result := (Hdr[0] = Ord('B')) and (Hdr[1] = Ord('M'))
+  else if E = 'avif' then
+    Result := (N >= 12) and (Hdr[4] = Ord('f')) and (Hdr[5] = Ord('t')) and
+      (Hdr[6] = Ord('y')) and (Hdr[7] = Ord('p')) and (Hdr[8] = Ord('a')) and
+      (Hdr[9] = Ord('v')) and (Hdr[10] = Ord('i')) and
+      ((Hdr[11] = Ord('f')) or (Hdr[11] = Ord('s')))
+  else if E = 'jxl' then
+    Result := ((Hdr[0] = $FF) and (Hdr[1] = $0A)) or
+      ((N >= 8) and (Hdr[4] = Ord('J')) and (Hdr[5] = Ord('X')) and
+       (Hdr[6] = Ord('L')) and (Hdr[7] = Ord(' ')))
+  else
+    Result := True;
+end;
+
+function DecodeToMem(const AData: String; out AInputExt: String): TMemBitmap;
 var
   ms: TMemoryStream;
   reader: TFPCustomImageReader;
+  ext: String;
+  converted: TMemoryStream;
 begin
   Result := nil;
-  AIsJpeg := False;
+  AInputExt := '';
   if Length(AData) < 4 then Exit;
   ms := TMemoryStream.Create;
   try
@@ -83,20 +124,62 @@ begin
     except
       Result := nil;
     end;
-    if Result <> nil then Exit;
+    if Result <> nil then
+    begin
+      AInputExt := 'webp';
+      Exit;
+    end;
 
     ms.Position := 0;
+    ext := LowerCase(GetImageStreamExt(ms));
     reader := nil;
-    if (Byte(AData[1]) = $FF) and (Byte(AData[2]) = $D8) then
+
+    if ext = 'jpg' then
     begin
+      AInputExt := 'jpg';
       reader := TFPReaderJPEG.Create;
-      AIsJpeg := True;
     end
     else
-    if (Byte(AData[1]) = $89) and (Byte(AData[2]) = $50) then
-      reader := TFPReaderPNG.Create
+    if ext = 'png' then
+    begin
+      AInputExt := 'png';
+      reader := TFPReaderPNG.Create;
+    end
+    else
+    if ((ext = 'avif') or (ext = 'jxl') or (ext = 'gif') or (ext = 'bmp')) and
+      TImageMagickManager.Instance.PathFound then
+    begin
+      AInputExt := ext;
+      converted := TImageMagickManager.Instance.ConvertStream(ms, 'png', True, ext);
+      if converted = nil then
+      begin
+        Logger.SendError('ImagePatch: ImageMagick decode failed (' +
+          TImageMagickManager.Instance.LastError + ')');
+        Exit;
+      end;
+      try
+        reader := TFPReaderPNG.Create;
+        try
+          Result := TMemBitmap.Create(0, 0);
+          try
+            converted.Position := 0;
+            Result.LoadFromStream(converted, reader);
+          except
+            FreeAndNil(Result);
+            raise;
+          end;
+        finally
+          reader.Free;
+        end;
+      finally
+        converted.Free;
+      end;
+      Exit;
+    end
     else
       Exit;
+
+    ms.Position := 0;
     try
       Result := TMemBitmap.Create(0, 0);
       try
@@ -117,10 +200,14 @@ function TImagePatch.Apply(input, output: TStream): Boolean;
 var
   data: String;
   base, patch, scaled: TMemBitmap;
-  isJpeg, dummy: Boolean;
+  inputExt, patchExt: String;
+  isJpeg: Boolean;
   i, dx, dy, boxw, boxh: Integer;
   jw: TFPWriterJPEG;
   pw: TFPWriterPNG;
+  pngIntermediate: TMemoryStream;
+  converted: TMemoryStream;
+  written: Boolean;
 begin
   Result := False;
   if (input = nil) or (output = nil) then Exit;
@@ -132,16 +219,17 @@ begin
 
   base := nil;
   try
-    base := DecodeToMem(data, isJpeg);
+    base := DecodeToMem(data, inputExt);
     if (base = nil) or (base.Width <= 0) or (base.Height <= 0) then
     begin
       Logger.SendError(Self.ClassName + '.Apply: could not decode source image');
       Exit;
     end;
+    isJpeg := inputExt = 'jpg';
 
     for i := 0 to High(FItems) do
     begin
-      patch := DecodeToMem(FItems[i].Data, dummy);
+      patch := DecodeToMem(FItems[i].Data, patchExt);
       if patch = nil then
       begin
         Logger.SendError(Self.ClassName + '.Apply: could not decode patch #' + IntToStr(i));
@@ -168,25 +256,95 @@ begin
 
     output.Position := 0;
     output.Size := 0;
-    if isJpeg then
+
+    written := False;
+    if inputExt = '' then
     begin
-      jw := TFPWriterJPEG.Create;
-      try
-        jw.CompressionQuality := FJpegQuality;
-        base.SaveToStream(output, jw);
-      finally
-        jw.Free;
-      end;
+      Logger.SendError(Self.ClassName + '.Apply: input format not recognized, saving as PNG');
+    end
+    else if (inputExt = 'png') or (inputExt = 'jpg') then
+    begin
+      // native writer path (fallback below)
+    end
+    else if not TImageMagickManager.Instance.PathFound then
+    begin
+      Logger.SendError(Self.ClassName + '.Apply: ' + inputExt +
+        ' input cannot be re-encoded without the bundled ImageMagick, saving as PNG');
+    end
+    else if not TImageMagickManager.Instance.IsFormatSupported(inputExt) then
+    begin
+      Logger.SendError(Self.ClassName + '.Apply: ' + inputExt +
+        ' is not a writable format, saving as PNG');
     end
     else
     begin
-      pw := TFPWriterPNG.Create;
+      pngIntermediate := TMemoryStream.Create;
+      converted := nil;
       try
-        pw.Indexed := False;
-        pw.UseAlpha := base.HasTransparentPixels;
-        base.SaveToStream(output, pw);
+        pw := TFPWriterPNG.Create;
+        try
+          pw.Indexed := False;
+          pw.UseAlpha := base.HasTransparentPixels;
+          base.SaveToStream(pngIntermediate, pw);
+        finally
+          pw.Free;
+        end;
+        pngIntermediate.Position := 0;
+        if pngIntermediate.Size = 0 then
+        begin
+          Logger.SendError(Self.ClassName + '.Apply: PNG intermediate is empty, saving as PNG');
+        end
+        else
+        begin
+          converted := TImageMagickManager.Instance.ConvertStream(pngIntermediate, inputExt, False, 'png');
+          if (converted <> nil) and ConvertedBlobMatchesFormat(converted, inputExt) then
+          begin
+            output.Position := 0;
+            output.Size := 0;
+            converted.Position := 0;
+            output.CopyFrom(converted, converted.Size);
+            output.Position := 0;
+            written := True;
+          end
+          else
+          begin
+            if converted <> nil then
+              Logger.SendError(Self.ClassName + '.Apply: ImageMagick re-encode to ' +
+                inputExt + ' returned unexpected data (not ' + inputExt + ' bytes), saving as PNG')
+            else
+              Logger.SendError(Self.ClassName + '.Apply: ImageMagick re-encode to ' +
+                inputExt + ' failed (' + TImageMagickManager.Instance.LastError +
+                '), saving as PNG');
+          end;
+        end;
       finally
-        pw.Free;
+        converted.Free;
+        pngIntermediate.Free;
+      end;
+    end;
+
+    if not written then
+    begin
+      if isJpeg then
+      begin
+        jw := TFPWriterJPEG.Create;
+        try
+          jw.CompressionQuality := FJpegQuality;
+          base.SaveToStream(output, jw);
+        finally
+          jw.Free;
+        end;
+      end
+      else
+      begin
+        pw := TFPWriterPNG.Create;
+        try
+          pw.Indexed := False;
+          pw.UseAlpha := base.HasTransparentPixels;
+          base.SaveToStream(output, pw);
+        finally
+          pw.Free;
+        end;
       end;
     end;
     output.Position := 0;

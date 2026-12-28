@@ -1,12 +1,63 @@
 unit ImageMagickManager;
 
 {$mode objfpc}{$H+}
+{$PACKRECORDS C}
+{$z4}
 
 interface
 
 uses
-  Classes, SysUtils, synautil, StrUtils, StdCtrls, Process, Windows, Registry,
-  LazFileUtils, SyncObjs, MultiLog;
+  Classes, SysUtils, Windows, SyncObjs, Dynlibs, LazFileUtils;
+
+const
+  LOAD_WITH_ALTERED_SEARCH_PATH = $00000008;
+  IM_DEFAULT_SAVE_FORMATS = 'jpg,png,gif,bmp,webp,jxl,avif';
+
+type
+  MagickBooleanType = (MagickFalse = 0, MagickTrue = 1);
+  PMagickWand = Pointer;
+  Size_t = NativeUInt;
+  PSize_t = ^Size_t;
+  PExceptionType = ^Integer;
+
+  TMagickWandGenesis = procedure; cdecl;
+  TMagickWandTerminus = procedure; cdecl;
+  TNewMagickWand = function: PMagickWand; cdecl;
+  TDestroyMagickWand = function(wand: PMagickWand): PMagickWand; cdecl;
+  TMagickReadImageBlob = function(wand: PMagickWand; blob: Pointer; length: Size_t): MagickBooleanType; cdecl;
+  TMagickGetImageBlob = function(wand: PMagickWand; length: PSize_t): PByte; cdecl;
+  TMagickGetImagesBlob = function(wand: PMagickWand; length: PSize_t): PByte; cdecl;
+  TMagickSetFormat = function(wand: PMagickWand; format: PAnsiChar): MagickBooleanType; cdecl;
+  TMagickSetImageFormat = function(wand: PMagickWand; format: PAnsiChar): MagickBooleanType; cdecl;
+  TMagickGetException = function(wand: PMagickWand; severity: PExceptionType): PAnsiChar; cdecl;
+  TMagickCoalesceImages = function(wand: PMagickWand): PMagickWand; cdecl;
+  TMagickRelinquishMemory = function(ptr: Pointer): Pointer; cdecl;
+  TMagickSetImageCompressionQuality = function(wand: PMagickWand; quality: Size_t): MagickBooleanType; cdecl;
+  TMagickSetIteratorIndex = function(wand: PMagickWand; index: Size_t): MagickBooleanType; cdecl;
+  TMagickGetImageWidth = function(wand: PMagickWand): Size_t; cdecl;
+  TMagickGetImageHeight = function(wand: PMagickWand): Size_t; cdecl;
+  TMagickGetNumberImages = function(wand: PMagickWand): Size_t; cdecl;
+  TMagickGetImageFormat = function(wand: PMagickWand): PAnsiChar; cdecl;
+
+var
+  pMagickWandGenesis: TMagickWandGenesis = nil;
+  pMagickWandTerminus: TMagickWandTerminus = nil;
+  pNewMagickWand: TNewMagickWand = nil;
+  pDestroyMagickWand: TDestroyMagickWand = nil;
+  pMagickReadImageBlob: TMagickReadImageBlob = nil;
+  pMagickGetImageBlob: TMagickGetImageBlob = nil;
+  pMagickGetImagesBlob: TMagickGetImagesBlob = nil;
+  pMagickSetFormat: TMagickSetFormat = nil;
+  pMagickSetImageFormat: TMagickSetImageFormat = nil;
+  pMagickGetException: TMagickGetException = nil;
+  pMagickCoalesceImages: TMagickCoalesceImages = nil;
+  pMagickRelinquishMemory: TMagickRelinquishMemory = nil;
+  pMagickSetImageCompressionQuality: TMagickSetImageCompressionQuality = nil;
+  pMagickSetIteratorIndex: TMagickSetIteratorIndex = nil;
+  pMagickGetImageWidth: TMagickGetImageWidth = nil;
+  pMagickGetImageHeight: TMagickGetImageHeight = nil;
+  pMagickGetNumberImages: TMagickGetNumberImages = nil;
+  pMagickGetImageFormat: TMagickGetImageFormat = nil;
 
 type
   { TImageMagickManager }
@@ -15,79 +66,84 @@ type
     class var FInstance: TImageMagickManager;
     class var FInitialized: Boolean;
     class var FLock: TCriticalSection;
-                 
+
     FPathFound: Boolean;
     FEnabled: Boolean;
-    FMogrify: Boolean;
-    FMagickPath: String;
-    FSupportedFormats: TStringList;
-    FCompressionTypes: TStringList;
     FSaveAs: String;
     FQuality: Integer;
-    FCompression: String;
     FLastError: String;
+    FParallelConversions: Integer;
+    FSemaphore: THandle;
+
+    FDllHandle: TLibHandle;
+    FDependencyHandles: array of TLibHandle;
+    FMagickPath: String;
+
+    FSupportedFormats: TStringList;
 
     function FindMagickBinary: Boolean;
-    function IdentifyCommand(const QueryCommand: String): TStringList;
-    procedure CacheSupportedFormats;
-    procedure CacheCompressionTypes;
-    function ExecuteMagickCommand(const Params: array of String; TimeoutMS: Cardinal = 300000): Boolean;
-    function StreamToString(Stream: TMemoryStream): String;
+    function LoadMagickDLL: Boolean;
+    procedure UnloadMagickDLL;
     constructor CreatePrivate;
+
+    procedure SetLastError(const AMsg: String);
+    procedure ApplyThreadLimit;
 
     function GetPathFound: Boolean;
     function GetEnabled: Boolean;
     procedure SetEnabled(AEnabled: Boolean);
-    function GetMogrify: Boolean;
-    procedure SetMogrify(AMogrify: Boolean);
     function GetSupportedFormats: TStrings;
-    function GetCompressionTypes: TStrings;
-    procedure SetComboBoxList(AComboBox: TComboBox; AList: TStringList);
     function GetSaveAs: String;
     procedure SetSaveAs(ASaveAs: String);
     function GetQuality: Integer;
-    function GetQualityString: String;
     procedure SetQuality(AQuality: Integer);
-    function GetCompression: String;
-    procedure SetCompression(ACompression: String);
     function GetLastError: String;
+    function GetParallelConversions: Integer;
+    procedure SetParallelConversions(AValue: Integer);
+
+    function WandConvertBlob(Stream: TMemoryStream; const OutputFormat, InputFormat: String;
+      Coalesce: Boolean; LocalQuality: Integer): TMemoryStream;
+    function GetException(wand: PMagickWand): String;
   public
     class function Instance: TImageMagickManager;
     class procedure Initialize;
     class procedure Finalize;
 
     function IsFormatSupported(const Format: String): Boolean;
-    function ConvertImage(InputFile, OutputDir: String): Boolean;
+    function ConvertStream(Stream: TStream; const OutputFormat: String;
+      Coalesce: Boolean = False; const InputFormat: String = ''): TMemoryStream;
+    function ConvertFiles(const FileList: TStrings): Boolean;
+    function Identify(Stream: TStream; const InputFormat: String = ''): String;
 
     property PathFound: Boolean read GetPathFound;
-    property Enabled: Boolean read GetEnabled write SetEnabled; 
-    property Mogrify: Boolean read GetMogrify write SetMogrify;
+    property Enabled: Boolean read GetEnabled write SetEnabled;
     property SupportedFormats: TStrings read GetSupportedFormats;
-    property CompressionTypes: TStrings read GetCompressionTypes;
     property SaveAs: String read GetSaveAs write SetSaveAs;
     property Quality: Integer read GetQuality write SetQuality;
-    property Compression: String read GetCompression write SetCompression;
     property LastError: String read GetLastError;
+    property ParallelConversions: Integer read GetParallelConversions write SetParallelConversions;
   end;
 
 resourcestring
   RS_ImageMagickPreferenceHint = 'ImageMagick has been enabled!'#13#10'The following settings have been disabled because ImageMagick has taken preference.';
-  RS_ImageMagickNotFoundHint = 'Failed to detect an install of ImageMagick!'#13#10'Please install ImageMagick from www.imagemagick.org if you haven''t already.';
+  RS_ImageMagickNotFoundHint = 'Please reinstall FMD2, the ImageMagick files are missing.';
 
 implementation
 
 uses
-  frmMain;
+  MultiLog, frmMain;
+
+procedure IMLog(const Msg: String);
+begin
+  Logger.Send('ImageMagickManager: ' + Msg);
+end;
 
 { TImageMagickManager }
 
 class function TImageMagickManager.Instance: TImageMagickManager;
 begin
   if not FInitialized then
-  begin
     Initialize;
-  end;
-
   Result := FInstance;
 end;
 
@@ -97,10 +153,6 @@ begin
   begin
     FLock := TCriticalSection.Create;
     FInitialized := True;
-    FPathFound := False;
-    FEnabled := False;
-    FMogrify := False;
-
     FInstance := TImageMagickManager.CreatePrivate;
   end;
 end;
@@ -109,72 +161,50 @@ class procedure TImageMagickManager.Finalize;
 begin
   if FInitialized then
   begin
+    if Assigned(FInstance) then
+    begin
+      FInstance.UnloadMagickDLL;
+      if FInstance.FSemaphore <> 0 then
+      begin
+        CloseHandle(FInstance.FSemaphore);
+        FInstance.FSemaphore := 0;
+      end;
+    end;
     FreeAndNil(FInstance);
     FreeAndNil(FLock);
     FInitialized := False;
   end;
 end;
 
-procedure TImageMagickManager.SetComboBoxList(AComboBox: TComboBox; AList: TStringList);
-var
-  SelectedString: String;
-  SelectedIndex: Integer;
-begin
-  SelectedIndex := AComboBox.ItemIndex;
-  SelectedString := AComboBox.Items.ValueFromIndex[SelectedIndex];
-
-  AComboBox.Clear;
-  AComboBox.Items.AddStrings(AList);
-
-  AComboBox.ItemIndex := AComboBox.Items.IndexOf(SelectedString);
-
-  if (AComboBox.ItemIndex = -1) and (AComboBox.Items.Count >= 1) then
-  begin
-    AComboBox.ItemIndex := 0;
-  end;
-end;
-
 constructor TImageMagickManager.CreatePrivate;
 begin
   inherited Create;
-
   FSupportedFormats := TStringList.Create;
   FSupportedFormats.CaseSensitive := False;
-  FCompressionTypes := TStringList.Create;
-  FCompressionTypes.CaseSensitive := False;
+  FSupportedFormats.Delimiter := ',';
+  FSupportedFormats.StrictDelimiter := True;
+  FSupportedFormats.DelimitedText := IM_DEFAULT_SAVE_FORMATS;
+
   FQuality := 75;
+  FParallelConversions := 1;
+  FSemaphore := CreateSemaphore(nil, FParallelConversions, 32, nil);
+  FDllHandle := NilHandle;
 
   if not FindMagickBinary then
   begin
     MainForm.gbImageMagick.Hint := RS_ImageMagickNotFoundHint;
-    Logger.Send(Self.ClassName + ': ImageMagick not found: ' + FLastError);
+    Logger.Send('ImageMagickManager: not found: ' + FLastError);
     Exit;
   end;
 
-  CacheSupportedFormats;
-  CacheCompressionTypes;
-
-  if (FSupportedFormats.Count = 0) or (FCompressionTypes.Count = 0) then
+  if not LoadMagickDLL then
   begin
     MainForm.gbImageMagick.Hint := RS_ImageMagickNotFoundHint;
-    Logger.Send(Self.ClassName + ': ImageMagick returned no usable formats, path: ' + FMagickPath);
+    Logger.Send('ImageMagickManager: failed to load DLL: ' + FLastError);
     Exit;
   end;
 
   FPathFound := True;
-
-  with MainForm do
-  begin 
-    lbImageMagickHint.Visible := False;
-    gbImageMagick.Enabled := True;
-    ckImageMagick.Enabled := True;
-    cbImageMagickSaveAs.Enabled := True;
-    cbImageMagickCompression.Enabled := True;
-    seImageMagickQuality.Enabled := True;
-
-    SetComboBoxList(cbImageMagickSaveAs, FSupportedFormats);
-    SetComboBoxList(cbImageMagickCompression, FCompressionTypes);
-  end;
 end;
 
 function TImageMagickManager.GetPathFound: Boolean;
@@ -189,27 +219,17 @@ end;
 
 procedure TImageMagickManager.SetEnabled(AEnabled: Boolean);
 begin
+  if AEnabled and not FPathFound then
+  begin
+    IMLog('Cannot be enabled: ImageMagick files were not found');
+    AEnabled := False;
+  end;
   FEnabled := AEnabled;
-end;
-
-function TImageMagickManager.GetMogrify: Boolean;
-begin
-  Result := FMogrify;
-end;    
-
-procedure TImageMagickManager.SetMogrify(AMogrify: Boolean);
-begin
-  FMogrify := AMogrify;
 end;
 
 function TImageMagickManager.GetSupportedFormats: TStrings;
 begin
   Result := FSupportedFormats;
-end;
-
-function TImageMagickManager.GetCompressionTypes: TStrings;
-begin
-  Result := FCompressionTypes;
 end;
 
 function TImageMagickManager.GetSaveAs: String;
@@ -220,6 +240,8 @@ end;
 procedure TImageMagickManager.SetSaveAs(ASaveAs: String);
 begin
   FSaveAs := LowerCase(ASaveAs);
+  if FSaveAs = 'jpeg' then
+    FSaveAs := 'jpg';
 end;
 
 function TImageMagickManager.GetQuality: Integer;
@@ -227,30 +249,14 @@ begin
   Result := FQuality;
 end;
 
-function TImageMagickManager.GetQualityString: String;
-begin
-  Result := FQuality.ToString;
-end;
-
 procedure TImageMagickManager.SetQuality(AQuality: Integer);
 begin
   FQuality := AQuality;
-end; 
-
-function TImageMagickManager.GetCompression: String;
-begin
-  Result := FCompression;
-end;
-
-procedure TImageMagickManager.SetCompression(ACompression: String);
-begin
-  FCompression := ACompression;
 end;
 
 function TImageMagickManager.GetLastError: String;
 begin
   FLock.Acquire;
-
   try
     Result := FLastError;
   finally
@@ -258,438 +264,509 @@ begin
   end;
 end;
 
+procedure TImageMagickManager.SetLastError(const AMsg: String);
+begin
+  FLock.Acquire;
+  try
+    FLastError := AMsg;
+  finally
+    FLock.Release;
+  end;
+end;
+
+function TImageMagickManager.GetParallelConversions: Integer;
+begin
+  Result := FParallelConversions;
+end;
+
+procedure TImageMagickManager.SetParallelConversions(AValue: Integer);
+begin
+  if AValue < 1 then
+    AValue := 1;
+  if AValue > 32 then
+    AValue := 32;
+  if AValue = FParallelConversions then
+    Exit;
+  FParallelConversions := AValue;
+  if FSemaphore <> 0 then
+    CloseHandle(FSemaphore);
+  FSemaphore := CreateSemaphore(nil, FParallelConversions, 32, nil);
+end;
+
+procedure TImageMagickManager.ApplyThreadLimit;
+begin
+  SetEnvironmentVariable('MAGICK_THREAD_LIMIT', '1');
+end;
+
 function TImageMagickManager.FindMagickBinary: Boolean;
 var
-  Reg: TRegistry;
-  Paths: array of String;
-  Path: String;
-  Dummy: DWORD;
-  StartupInfo: TStartupInfo;
-  ProcessInfo: TProcessInformation;
-  CommandLine: string;
+  SearchPath: String;
 begin
   Result := False;
-  FMagickPath := '';
   FLastError := '';
 
-  // 1. Check common installation paths
-  Paths := [
-    'C:\Program Files\ImageMagick\',
-    'C:\Program Files (x86)\ImageMagick\',
-    'C:\Program Files\ImageMagick-6.*.*\',
-    'C:\Program Files (x86)\ImageMagick-6.*.*\',
-    'C:\Program Files\ImageMagick-7.*.*\',
-    'C:\Program Files (x86)\ImageMagick-7.*.*\',
-    'C:\imagemagick\',
-    GetCurrentDir + '\'
-  ];
-
-  for Path in Paths do
+  SearchPath := ExtractFilePath(ParamStr(0)) + 'imagemagick\';
+  if FileExists(SearchPath + 'CORE_RL_MagickWand_.dll') then
   begin
-    if FileExists(Path + 'magick.exe') then
-    begin
-      FMagickPath := Path;
-      Exit(True);
-    end;
-  end;
+    FMagickPath := SearchPath;
+    Result := True;
+  end
+  else
+    FLastError := 'CORE_RL_MagickWand_.dll not found in the imagemagick folder.';
+end;
 
-  // 2. Check registry
-  Reg := TRegistry.Create(KEY_READ);
-  try
-    Reg.RootKey := HKEY_LOCAL_MACHINE;
-    if Reg.OpenKey('SOFTWARE\ImageMagick\Current', False) or
-       Reg.OpenKey('SOFTWARE\WOW6432Node\ImageMagick\Current', False) then
-    begin
-      FMagickPath := IncludeTrailingPathDelimiter(Reg.ReadString('BinPath'));
+function TImageMagickManager.LoadMagickDLL: Boolean;
+var
+  DllPath: String;
+  SR: TSearchRec;
+  H: TLibHandle;
+  LastErr: DWORD;
+begin
+  Result := False;
+  if FDllHandle <> NilHandle then
+    Exit(True);
 
-      if FileExists(FMagickPath + 'magick.exe') then
-      begin
-        Exit(True);
-      end;
-    end;
-  finally
-    Reg.Free;
-  end;
-
-  // 3. Silent PATH checking using Windows API
-  FillChar(StartupInfo, SizeOf(TStartupInfo), 0);
-  StartupInfo.cb := SizeOf(TStartupInfo);
-  StartupInfo.dwFlags := STARTF_USESHOWWINDOW;
-  StartupInfo.wShowWindow := SW_HIDE;
-
-  CommandLine := 'magick -version';
-
-  if CreateProcess(nil, PChar(CommandLine), nil, nil, False,
-                   CREATE_NO_WINDOW or NORMAL_PRIORITY_CLASS,
-                   nil, nil, StartupInfo, ProcessInfo) then
+  DllPath := FMagickPath + 'CORE_RL_MagickWand_.dll';
+  if not FileExists(DllPath) then
   begin
-    try
-      WaitForSingleObject(ProcessInfo.hProcess, 1000); // 1 second timeout
-      GetExitCodeProcess(ProcessInfo.hProcess, Dummy);
-      if Dummy = 0 then
-      begin
-        FMagickPath := ''; // Empty means use system PATH
-        Exit(True);
-      end;
-    finally
-      CloseHandle(ProcessInfo.hProcess);
-      CloseHandle(ProcessInfo.hThread);
-    end;
+    FLastError := 'DLL not found: ' + DllPath;
+    Exit;
   end;
 
-  FLastError := 'Could not locate ImageMagick installation.';
-end;
+  SetEnvironmentVariable('MAGICK_HOME', PChar(FMagickPath));
+  SetEnvironmentVariable('MAGICK_CONFIGURE_PATH', PChar(FMagickPath));
+  SetEnvironmentVariable('MAGICK_CODER_MODULE_PATH', PChar(FMagickPath + 'modules\coders'));
+  ApplyThreadLimit;
 
-function TImageMagickManager.IdentifyCommand(const QueryCommand: String): TStringList;
-var
-  Process: TProcess;
-  OutputStream: TMemoryStream;
-  BytesRead: LongInt;
-  Buffer: array[1..2048] of Byte;
-begin
-  Process := nil;
-  OutputStream := nil;
-  Result := TStringList.Create;
+  SetLength(FDependencyHandles, 0);
 
+  if SysUtils.FindFirst(FMagickPath + 'vcruntime*.dll', faAnyFile, SR) = 0 then
   try
-    try
-      // Set up the process 
-      Process := TProcess.Create(nil);
-      if FMagickPath <> '' then
+    repeat
+      H := TLibHandle(LoadLibraryExA(PChar(FMagickPath + SR.Name), 0, LOAD_WITH_ALTERED_SEARCH_PATH));
+      if H <> NilHandle then
       begin
-        Process.Executable := FMagickPath + 'magick';
-      end
-      else
-      begin
-        Process.Executable := 'magick';
+        SetLength(FDependencyHandles, Length(FDependencyHandles) + 1);
+        FDependencyHandles[High(FDependencyHandles)] := H;
       end;
-
-      Process.Parameters.Add('identify');
-      Process.Parameters.Add('-list');
-      Process.Parameters.Add(QueryCommand);
-      Process.Options := [poUsePipes, poStderrToOutPut, poNoConsole];
-      Process.ShowWindow := swoHIDE;
-
-      // Execute the process
-      Process.Execute;
-
-      // Capture output while process is running
-      OutputStream := TMemoryStream.Create;
-      while Process.Running do
-      begin
-        BytesRead := Process.Output.Read(Buffer, SizeOf(Buffer));
-        if BytesRead > 0 then
-        begin
-          OutputStream.Write(Buffer, BytesRead);
-        end
-        else
-        begin
-          Sleep(100); // Prevent busy waiting
-        end;
-      end;
-
-      // Read any remaining output after process finishes
-      repeat
-        BytesRead := Process.Output.Read(Buffer, SizeOf(Buffer));
-        if BytesRead > 0 then
-        begin
-          OutputStream.Write(Buffer, BytesRead);
-        end;
-      until BytesRead <= 0;
-
-      // Convert output to string list
-      OutputStream.Position := 0;
-      Result.LoadFromStream(OutputStream);
-      
-    except
-      on E: Exception do
-      begin
-        FreeAndNil(Result);
-        Raise;
-      end;
-    end;
+    until SysUtils.FindNext(SR) <> 0;
   finally
-    Process.Free;
-    OutputStream.Free;
+    SysUtils.FindClose(SR);
   end;
-end;
 
-procedure TImageMagickManager.CacheSupportedFormats;
-var
-  i, j: Integer;
-  Line, FormatName, Capabilities: String;
-  OutputList: TStringList;
-  Parts: array of String;
-  IsValid: Boolean;
-begin
-  FSupportedFormats.Clear;
-  OutputList := IdentifyCommand('format');
-
+  if SysUtils.FindFirst(FMagickPath + 'vcomp*.dll', faAnyFile, SR) = 0 then
   try
-    for i := 0 to OutputList.Count - 1 do
-    begin
-      Line := Trim(OutputList[i]);
-
-      // Skip empty lines or description lines (indented)
-      if (Line = '') or (Line[1] = ' ') then
+    repeat
+      H := TLibHandle(LoadLibraryExA(PChar(FMagickPath + SR.Name), 0, LOAD_WITH_ALTERED_SEARCH_PATH));
+      if H <> NilHandle then
       begin
-        Continue;
+        SetLength(FDependencyHandles, Length(FDependencyHandles) + 1);
+        FDependencyHandles[High(FDependencyHandles)] := H;
       end;
-
-      // Split line into parts (handles multiple spaces)
-      Parts := Line.Split([' '], TStringSplitOptions.ExcludeEmpty);
-      if Length(Parts) < 2 then
-      begin
-        Continue;
-      end;
-
-      // Check capabilities are exactly 'rw-' or 'rw+'
-      Capabilities := Parts[1];
-      if (Capabilities <> 'rw-') and (Capabilities <> 'rw+') and (Length(Parts) > 2) then
-      begin
-        Capabilities := Parts[2];
-      end;
-      if (Capabilities <> 'rw-') and (Capabilities <> 'rw+') then
-      begin
-        Continue;
-      end;
-
-      // Get format name (first part), remove * if present
-      FormatName := Parts[0];
-      if (FormatName <> '') and (FormatName[High(FormatName)] = '*') then
-      begin
-        FormatName := Copy(FormatName, 1, Length(FormatName) - 1);
-      end;
-
-      // Validate format name is all uppercase letters
-      IsValid := (Length(FormatName) >= 2);
-      for j := 1 to Length(FormatName) do
-      begin
-        if not (FormatName[j] in ['A'..'Z']) then
-        begin
-          IsValid := False;
-          Break;
-        end;
-      end;
-
-      if IsValid then
-      begin
-        FSupportedFormats.Add(FormatName);
-      end;
-    end;
-
-    // Final cleanup
-    FSupportedFormats.Sorted := True;
-    FSupportedFormats.Duplicates := dupIgnore;
+    until SysUtils.FindNext(SR) <> 0;
   finally
-    OutputList.Free;
+    SysUtils.FindClose(SR);
   end;
+
+  if SysUtils.FindFirst(FMagickPath + 'CORE_RL_*.dll', faAnyFile, SR) = 0 then
+  try
+    repeat
+      if CompareText(SR.Name, 'CORE_RL_MagickWand_.dll') = 0 then
+        Continue;
+      H := TLibHandle(LoadLibraryExA(PChar(FMagickPath + SR.Name), 0, LOAD_WITH_ALTERED_SEARCH_PATH));
+      if H <> NilHandle then
+      begin
+        SetLength(FDependencyHandles, Length(FDependencyHandles) + 1);
+        FDependencyHandles[High(FDependencyHandles)] := H;
+      end;
+    until SysUtils.FindNext(SR) <> 0;
+  finally
+    SysUtils.FindClose(SR);
+  end;
+
+  FDllHandle := TLibHandle(LoadLibraryExA(PChar(DllPath), 0, LOAD_WITH_ALTERED_SEARCH_PATH));
+  if FDllHandle = NilHandle then
+  begin
+    LastErr := Windows.GetLastError;
+    FLastError := Format('Failed to load CORE_RL_MagickWand_.dll (WinError=%d). Path: %s',
+      [LastErr, FMagickPath]);
+    Exit;
+  end;
+
+  pMagickWandGenesis := TMagickWandGenesis(GetProcAddress(FDllHandle, 'MagickWandGenesis'));
+  pMagickWandTerminus := TMagickWandTerminus(GetProcAddress(FDllHandle, 'MagickWandTerminus'));
+  pNewMagickWand := TNewMagickWand(GetProcAddress(FDllHandle, 'NewMagickWand'));
+  pDestroyMagickWand := TDestroyMagickWand(GetProcAddress(FDllHandle, 'DestroyMagickWand'));
+  pMagickReadImageBlob := TMagickReadImageBlob(GetProcAddress(FDllHandle, 'MagickReadImageBlob'));
+  pMagickGetImageBlob := TMagickGetImageBlob(GetProcAddress(FDllHandle, 'MagickGetImageBlob'));
+  pMagickGetImagesBlob := TMagickGetImagesBlob(GetProcAddress(FDllHandle, 'MagickGetImagesBlob'));
+  pMagickSetFormat := TMagickSetFormat(GetProcAddress(FDllHandle, 'MagickSetFormat'));
+  pMagickSetImageFormat := TMagickSetImageFormat(GetProcAddress(FDllHandle, 'MagickSetImageFormat'));
+  pMagickGetException := TMagickGetException(GetProcAddress(FDllHandle, 'MagickGetException'));
+  pMagickCoalesceImages := TMagickCoalesceImages(GetProcAddress(FDllHandle, 'MagickCoalesceImages'));
+  pMagickRelinquishMemory := TMagickRelinquishMemory(GetProcAddress(FDllHandle, 'MagickRelinquishMemory'));
+  pMagickSetImageCompressionQuality := TMagickSetImageCompressionQuality(GetProcAddress(FDllHandle, 'MagickSetImageCompressionQuality'));
+  pMagickSetIteratorIndex := TMagickSetIteratorIndex(GetProcAddress(FDllHandle, 'MagickSetIteratorIndex'));
+  pMagickGetImageWidth := TMagickGetImageWidth(GetProcAddress(FDllHandle, 'MagickGetImageWidth'));
+  pMagickGetImageHeight := TMagickGetImageHeight(GetProcAddress(FDllHandle, 'MagickGetImageHeight'));
+  pMagickGetNumberImages := TMagickGetNumberImages(GetProcAddress(FDllHandle, 'MagickGetNumberImages'));
+  pMagickGetImageFormat := TMagickGetImageFormat(GetProcAddress(FDllHandle, 'MagickGetImageFormat'));
+
+  if not Assigned(pMagickWandGenesis) or not Assigned(pNewMagickWand) then
+  begin
+    FLastError := 'MagickWand entry points missing in ' + DllPath;
+    Exit;
+  end;
+
+  pMagickWandGenesis;
+  Result := True;
+  IMLog('MagickWand loaded from ' + FMagickPath);
 end;
 
-procedure TImageMagickManager.CacheCompressionTypes;
+procedure TImageMagickManager.UnloadMagickDLL;
 var
-  OutputList: TStringList;
+  I: Integer;
 begin
-  OutputList := IdentifyCommand('compress');
+  if FDllHandle <> NilHandle then
+  begin
+    if Assigned(pMagickWandTerminus) then
+      pMagickWandTerminus;
+    FreeLibrary(FDllHandle);
+    FDllHandle := NilHandle;
+    pMagickWandGenesis := nil;
+    pMagickWandTerminus := nil;
+    pNewMagickWand := nil;
+    pDestroyMagickWand := nil;
+    pMagickReadImageBlob := nil;
+    pMagickGetImageBlob := nil;
+    pMagickGetImagesBlob := nil;
+    pMagickSetFormat := nil;
+    pMagickSetImageFormat := nil;
+    pMagickGetException := nil;
+    pMagickCoalesceImages := nil;
+    pMagickRelinquishMemory := nil;
+    pMagickSetImageCompressionQuality := nil;
+    pMagickSetIteratorIndex := nil;
+    pMagickGetImageWidth := nil;
+    pMagickGetImageHeight := nil;
+    pMagickGetNumberImages := nil;
+    pMagickGetImageFormat := nil;
+  end;
+  for I := High(FDependencyHandles) downto 0 do
+    if FDependencyHandles[I] <> NilHandle then
+      FreeLibrary(FDependencyHandles[I]);
+  SetLength(FDependencyHandles, 0);
+end;
 
-  try
-    FCompressionTypes.Assign(OutputList);
-
-    FCompressionTypes.Sorted := True;
-    FCompressionTypes.Duplicates := dupIgnore;
-  finally
-    OutputList.Free;
+function TImageMagickManager.GetException(wand: PMagickWand): String;
+var
+  Severity: Integer;
+  Msg: PAnsiChar;
+begin
+  Result := '';
+  if (wand = nil) or not Assigned(pMagickGetException) then
+    Exit;
+  Msg := pMagickGetException(wand, @Severity);
+  if Msg <> nil then
+  begin
+    Result := String(AnsiString(Msg));
+    if Assigned(pMagickRelinquishMemory) then
+      pMagickRelinquishMemory(Msg);
   end;
 end;
 
 function TImageMagickManager.IsFormatSupported(const Format: String): Boolean;
 begin
-  FLock.Acquire;
-
-  try
-    Result := FSupportedFormats.IndexOf(Format) >= 0;
-  finally
-    FLock.Release;
-  end;
+  Result := FSupportedFormats.IndexOf(LowerCase(Format)) <> -1;
 end;
 
-function TImageMagickManager.ExecuteMagickCommand(const Params: array of String; TimeoutMS: Cardinal = 300000): Boolean;
+function IsAnimationFormat(const AFormat: String): Boolean;
 var
-  Process: TProcess;
-  Param, ErrorStreamOutput: String;
-  ErrorStream: TMemoryStream;
-  BytesRead: Integer;
-  Buffer: array[0..4095] of Byte;
-  CommandLine: string;
-  StartTime: QWord;
-  HasOutput: Boolean;
+  F: String;
 begin
-  Result := False;
-  FLock.Acquire;
+  F := LowerCase(AFormat);
+  Result := (F = 'gif') or (F = 'webp') or (F = 'avif') or (F = 'jxl');
+end;
+
+function TImageMagickManager.WandConvertBlob(Stream: TMemoryStream;
+  const OutputFormat, InputFormat: String; Coalesce: Boolean; LocalQuality: Integer): TMemoryStream;
+var
+  Wand, CoalescedWand: PMagickWand;
+  BlobData: PByte;
+  BlobLength: Size_t;
+  FormatUpper: AnsiString;
+  FrameCount: Size_t;
+  WriteSingleFrame: Boolean;
+  {$ifdef CPUX86}
+  SavedCW: Word;
+  {$endif}
+begin
+  {$ifdef CPUX86}
+  SavedCW := Get8087CW;
+  Set8087CW($133F);
+  {$endif}
+  Result := nil;
+  BlobData := nil;
   try
-    Process := TProcess.Create(nil);
-    ErrorStream := TMemoryStream.Create;
+    if not Assigned(pNewMagickWand) then
+    begin
+      SetLastError('MagickWand DLL not loaded');
+      Exit;
+    end;
+
+    Wand := pNewMagickWand();
+    if Wand = nil then
+    begin
+      SetLastError('Failed to create MagickWand');
+      Exit;
+    end;
+
     try
-      // Configure process
-      if FMagickPath <> '' then
+      Stream.Position := 0;
+      if pMagickReadImageBlob(Wand, Stream.Memory, Stream.Size) <> MagickTrue then
       begin
-        Process.Executable := FMagickPath + 'magick';
+        SetLastError('MagickReadImageBlob failed: ' + GetException(Wand));
+        Exit;
+      end;
+
+      FrameCount := 1;
+      if Assigned(pMagickGetNumberImages) then
+        FrameCount := pMagickGetNumberImages(Wand);
+      WriteSingleFrame := False;
+
+      if FrameCount > 1 then
+      begin
+        if Coalesce or not IsAnimationFormat(OutputFormat) then
+        begin
+          if Assigned(pMagickCoalesceImages) then
+          begin
+            CoalescedWand := pMagickCoalesceImages(Wand);
+            if CoalescedWand = nil then
+            begin
+              SetLastError('MagickCoalesceImages failed: ' + GetException(Wand));
+              Exit;
+            end;
+            pDestroyMagickWand(Wand);
+            Wand := CoalescedWand;
+          end;
+          WriteSingleFrame := True;
+        end;
+      end;
+
+      if WriteSingleFrame and Assigned(pMagickSetIteratorIndex) then
+        pMagickSetIteratorIndex(Wand, 0);
+
+      if Assigned(pMagickSetImageCompressionQuality) then
+        pMagickSetImageCompressionQuality(Wand, LocalQuality);
+
+      FormatUpper := AnsiString(UpperCase(OutputFormat));
+      if Assigned(pMagickSetFormat) then
+        pMagickSetFormat(Wand, PAnsiChar(FormatUpper));
+      if Assigned(pMagickSetImageFormat) and (pMagickSetImageFormat(Wand, PAnsiChar(FormatUpper)) <> MagickTrue) then
+      begin
+        SetLastError('MagickSetImageFormat failed: ' + GetException(Wand));
+        Exit;
+      end;
+
+      if WriteSingleFrame and Assigned(pMagickGetImageBlob) then
+      begin
+        BlobData := pMagickGetImageBlob(Wand, @BlobLength)
+      end
+      else if Assigned(pMagickGetImagesBlob) then
+        BlobData := pMagickGetImagesBlob(Wand, @BlobLength)
+      else if Assigned(pMagickGetImageBlob) then
+        BlobData := pMagickGetImageBlob(Wand, @BlobLength);
+
+      if (BlobData <> nil) and (BlobLength > 0) then
+      begin
+        Result := TMemoryStream.Create;
+        try
+          Result.WriteBuffer(BlobData^, BlobLength);
+          Result.Position := 0;
+        except
+          FreeAndNil(Result);
+        end;
       end
       else
-      begin
-        Process.Executable := 'magick';
-      end;
+        SetLastError('MagickGetImage(s)Blob returned no data: ' + GetException(Wand));
 
-      Process.Options := [poUsePipes, poStderrToOutPut, poNoConsole];
-      Process.ShowWindow := swoHIDE;
-      Process.PipeBufferSize := Length(Buffer);
+      if (BlobData <> nil) and Assigned(pMagickRelinquishMemory) then
+        pMagickRelinquishMemory(BlobData);
+    finally
+      pDestroyMagickWand(Wand);
+    end;
+  finally
+    {$ifdef CPUX86}
+    Set8087CW(SavedCW);
+    {$endif}
+  end;
+end;
 
-      // Build command line
-      CommandLine := Process.Executable;
-      for Param in Params do
-      begin
-        Process.Parameters.Add(Param);
-        CommandLine := CommandLine + ' ' + Param;
-      end;
+function TImageMagickManager.ConvertStream(Stream: TStream; const OutputFormat: String;
+  Coalesce: Boolean; const InputFormat: String): TMemoryStream;
+var
+  InputMem: TMemoryStream;
+  OwnInputMem: Boolean;
+  LocalQuality: Integer;
+begin
+  Result := nil;
+  if not FPathFound then
+    Exit;
+  if (Stream = nil) or (Stream.Size = 0) then
+    Exit;
 
-      Logger.Send(Self.ClassName + ': ' + CommandLine);
+  FLock.Acquire;
+  try
+    LocalQuality := FQuality;
+    FLastError := '';
+  finally
+    FLock.Release;
+  end;
 
+  OwnInputMem := not (Stream is TMemoryStream);
+  if OwnInputMem then
+  begin
+    InputMem := TMemoryStream.Create;
+    Stream.Position := 0;
+    InputMem.CopyFrom(Stream, Stream.Size);
+    InputMem.Position := 0;
+  end
+  else
+    InputMem := TMemoryStream(Stream);
+
+  try
+    WaitForSingleObject(FSemaphore, INFINITE);
+    try
       try
-        // Start process and timing
-        Process.Execute;
-        StartTime := GetTickCount64;
-        HasOutput := False;
-
-        // Monitoring loop
-        while Process.Running do
-        begin
-          // Check for output
-          BytesRead := Process.Output.Read(Buffer, SizeOf(Buffer));
-
-          if BytesRead > 0 then
-          begin
-            ErrorStream.Write(Buffer, BytesRead);
-            HasOutput := True;
-            StartTime := GetTickCount64; // Reset timeout on activity
-          end
-          else
-          begin
-            // Check for timeout (no output for TimeoutMS)
-            if GetTickCount64 - StartTime > TimeoutMS then
-            begin
-              Process.Terminate(255); // Custom timeout exit code
-              FLastError := Format(
-                'ImageMagick command timed out after %d ms' + sLineBreak +
-                'Command: %s',
-                [TimeoutMS, CommandLine]
-              );
-
-              Exit(False);
-            end;
-            Sleep(100); // Prevent CPU overload
-          end;
-        end;
-
-        // Capture any remaining output after process exits
-        repeat
-          BytesRead := Process.Output.Read(Buffer, SizeOf(Buffer));
-
-          if BytesRead > 0 then
-          begin
-            ErrorStream.Write(Buffer, BytesRead);
-            HasOutput := True;
-          end;
-        until BytesRead <= 0;
-
-        // Set results
-        Result := (Process.ExitStatus = 0);
-
-        if not Result then
-        begin
-          ErrorStream.Position := 0;
-          ErrorStreamOutput := 'No output from process';
-
-          if HasOutput then
-          begin
-             ErrorStreamOutput := StreamToString(ErrorStream);
-          end;
-
-          FLastError := Format(
-            'ImageMagick command failed (Code %d)' + sLineBreak +
-            'Command: %s' + sLineBreak +
-            '%s',
-            [Process.ExitStatus,
-             CommandLine,
-             ErrorStreamOutput]
-          );
-        end;
-
+        Result := WandConvertBlob(InputMem, OutputFormat, InputFormat, Coalesce, LocalQuality);
       except
         on E: Exception do
-        begin
-          FLastError := Format(
-            'ImageMagick execution failed' + sLineBreak +
-            'Command: %s' + sLineBreak +
-            'Exception: %s',
-            [CommandLine, E.Message]
-          );
-
-          Result := False;
-        end;
+          SetLastError('WandConvertBlob exception: ' + E.Message);
       end;
     finally
-      Process.Free;
-      ErrorStream.Free;
+      ReleaseSemaphore(FSemaphore, 1, nil);
     end;
   finally
-    FLock.Release;
+    if OwnInputMem then
+      InputMem.Free;
   end;
 end;
 
-function TImageMagickManager.StreamToString(Stream: TMemoryStream): String;
+function TImageMagickManager.ConvertFiles(const FileList: TStrings): Boolean;
 var
-  StringStream: TStringStream;
+  i: Integer;
+  InputStream: TFileStream;
+  OutputStream: TMemoryStream;
+  OutputFile, Ext: String;
+  OkCount: Integer;
 begin
-  StringStream := TStringStream.Create('');
-  try
+  Result := False;
+  if not FPathFound then
+    Exit;
+  if (FileList = nil) or (FileList.Count = 0) then
+    Exit(True);
+
+  OkCount := 0;
+  for i := 0 to FileList.Count - 1 do
+  begin
+    if not FileExists(FileList[i]) then
+      Continue;
+
+    Ext := LowerCase(ExtractFileExt(FileList[i]));
+    if Ext <> '' then
+      Delete(Ext, 1, 1);
+    OutputFile := ChangeFileExt(FileList[i], '.' + FSaveAs);
+
+    InputStream := TFileStream.Create(FileList[i], fmOpenRead or fmShareDenyWrite);
+    try
+      OutputStream := ConvertStream(InputStream, FSaveAs, False, Ext);
+      if OutputStream = nil then
+        Continue;
+      try
+        OutputStream.SaveToFile(OutputFile);
+        Inc(OkCount);
+      finally
+        OutputStream.Free;
+      end;
+    finally
+      InputStream.Free;
+    end;
+  end;
+
+  Result := OkCount = FileList.Count;
+  if not Result then
+    SetLastError(Format('converted %d of %d files', [OkCount, FileList.Count]));
+end;
+
+function TImageMagickManager.Identify(Stream: TStream; const InputFormat: String): String;
+var
+  Wand: PMagickWand;
+  InputMem: TMemoryStream;
+  OwnMem: Boolean;
+  Width, Height, NumImages: Size_t;
+  FormatStr: PAnsiChar;
+  {$ifdef CPUX86}
+  SavedCW: Word;
+  {$endif}
+begin
+  Result := '';
+  if not FPathFound then
+    Exit;
+  if (Stream = nil) or (Stream.Size = 0) then
+    Exit;
+  if not Assigned(pNewMagickWand) then
+    Exit;
+
+  OwnMem := not (Stream is TMemoryStream);
+  if OwnMem then
+  begin
+    InputMem := TMemoryStream.Create;
     Stream.Position := 0;
-    StringStream.CopyFrom(Stream, Stream.Size);
-    Result := Trim(StringStream.DataString);
-  finally
-    StringStream.Free;
-  end;
-end;
+    InputMem.CopyFrom(Stream, Stream.Size);
+  end
+  else
+    InputMem := TMemoryStream(Stream);
+  InputMem.Position := 0;
 
-function TImageMagickManager.ConvertImage(InputFile, OutputDir: String): Boolean;
-var
-  InputFileExt, OutputFile: String;
-begin
-  FLock.Acquire;
-
+  {$ifdef CPUX86}
+  SavedCW := Get8087CW;
+  Set8087CW($133F);
+  {$endif}
   try
-    InputFileExt := StringReplace(ExtractFileExt(InputFile), '.', '', [rfReplaceAll]);
-    InputFile := QuoteStr(InputFile, '"');
+    Wand := pNewMagickWand();
+    if Wand = nil then
+      Exit;
+    try
+      if pMagickReadImageBlob(Wand, InputMem.Memory, InputMem.Size) <> MagickTrue then
+        Exit;
 
-    if LowerCase(InputFileExt) = 'txt' then
-    begin
-      // tell magick its a list of files with '@'
-      InputFile := '@' + InputFile;
+      Width := 0;
+      Height := 0;
+      NumImages := 0;
+      FormatStr := nil;
+      if Assigned(pMagickGetImageWidth) then
+        Width := pMagickGetImageWidth(Wand);
+      if Assigned(pMagickGetImageHeight) then
+        Height := pMagickGetImageHeight(Wand);
+      if Assigned(pMagickGetNumberImages) then
+        NumImages := pMagickGetNumberImages(Wand);
+      if Assigned(pMagickGetImageFormat) then
+        FormatStr := pMagickGetImageFormat(Wand);
+
+      Result := Format('Format: %s, Width: %d, Height: %d, Frames: %d',
+        [String(AnsiString(FormatStr)), Width, Height, NumImages]);
+
+      if (FormatStr <> nil) and Assigned(pMagickRelinquishMemory) then
+        pMagickRelinquishMemory(FormatStr);
+    finally
+      pDestroyMagickWand(Wand);
     end;
-
-    OutputFile := QuoteStr((OutputDir + '%[filename:name].' + FSaveAs), '"');
-    OutputDir := QuoteStr(ExcludeTrailingPathDelimiter(OutputDir), '"');
-
-    Result := ExecuteMagickCommand([
-      IFThen(FMogrify, 'mogrify', InputFile),
-      '-quality', GetQualityString,
-      '-compress', GetCompression,
-      '-format', FSaveAs,
-      IFThen(FMogrify, '-path', '+adjoin'),
-      IFThen(FMogrify, OutputDir, '-set filename:name "%t"'),
-      IFThen(FMogrify, InputFile, OutputFile)
-    ]);
   finally
-    FLock.Release;
+    {$ifdef CPUX86}
+    Set8087CW(SavedCW);
+    {$endif}
+    if OwnMem then
+      InputMem.Free;
   end;
 end;
 

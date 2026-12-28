@@ -613,14 +613,14 @@ end;
 function TTaskThread.Convert: Boolean;
 var
   ImageMagick: TImageMagickManager;
-  FilePath, FileExt, TempPath, FileTempPath: String;
+  FilePath, FileExt: String;
   FileConvertList: TStringList;
   i: Integer;
 begin
   Result := True;
-              
+
   ImageMagick := TImageMagickManager.Instance;
-  if not (ImageMagick.Enabled) then
+  if not (ImageMagick.Enabled) or not (ImageMagick.PathFound) then
   begin
     Exit;
   end;
@@ -628,13 +628,6 @@ begin
   Container.DownloadInfo.Status :=
     Format('[%d/%d] %s', [Container.CurrentDownloadChapterPtr + 1,
     Container.ChapterLinks.Count, RS_Converting]);
-
-  ImageMagick.Mogrify := False;
-  if ImageMagick.SaveAs = 'jxl' then
-  begin
-    ImageMagick.Mogrify := True;
-    TempPath := CreateFQDNFolder(Self, CorrectPathSys(CurrentWorkingDir), TrimAndExpandFilename(CurrentWorkingDir));
-  end;
 
   FileConvertList := TStringList.Create;
   try
@@ -649,43 +642,16 @@ begin
       FileExt := StringReplace(ExtractFileExt(FilePath), '.', '', [rfReplaceAll]);
       if LowerCase(FileExt) <> LowerCase(ImageMagick.SaveAs) then
       begin
-        if ImageMagick.Mogrify then
-        begin
-          FileTempPath := AppendPathDelim(TempPath) + ExtractFileName(FilePath);
-          CopyFile(FilePath, FileTempPath, [cffPreserveTime, cffOverwriteFile]);
-        end;
-
         FileConvertList.Add(FilePath);
       end;
-    end;
-
-    if FileConvertList.Count > 0 then
-    begin
-      if not ImageMagick.Mogrify then
-      begin
-        FilePath := ExpandFileName(CreateFQDNList(Self, TrimAndExpandFilename(CurrentWorkingDir), FileConvertList));
-      end
-      else
-      begin
-        FilePath := AppendPathDelim(ExpandFileName(TempPath)) + '*' + ExtractFileExt(FilePath);
-      end;
-
-      Result := ImageMagick.ConvertImage(FilePath, CurrentWorkingDir);
-    end;
-
-    if FileExists(FilePath) then
-    begin
-      DeleteFile(FilePath);
-    end
-    else if DirectoryExists(TempPath) then
-    begin
-      DeleteDirectory(TempPath, False);
     end;
 
     if FileConvertList.Count = 0 then
     begin
       Exit;
     end;
+
+    Result := ImageMagick.ConvertFiles(FileConvertList);
 
     if not Result then
     begin
@@ -695,7 +661,7 @@ begin
 
     for i := 0 to FileConvertList.Count - 1 do
     begin
-      if FileExists(ChangeFilEExt(FileConvertList[i], '.' + ImageMagick.SaveAs)) then
+      if FileExists(ChangeFileExt(FileConvertList[i], '.' + ImageMagick.SaveAs)) then
       begin
         DeleteFile(FileConvertList[i]);
       end;

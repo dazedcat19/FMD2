@@ -16,8 +16,8 @@ unit uGetMangaInfosThread;
 interface
 
 uses
-  SysUtils, Graphics, Dialogs, uBaseUnit, uData, FMDOptions, BaseThread,
-  ImgInfos, webp, MultiLog, MemBitmap, VirtualTrees;
+  Classes, SysUtils, Graphics, Dialogs, uBaseUnit, uData, FMDOptions, BaseThread,
+  ImgInfos, webp, MultiLog, MemBitmap, VirtualTrees, ImageMagickManager;
 
 type
 
@@ -139,7 +139,6 @@ begin
       if Terminated or isExiting then Exit;
       Synchronize(MainThreadShowInfos);
       FCover.Clear;
-      // If there's cover then we will load it to the TPicture component.
       if OptionEnableLoadCover and (Trim(FInfo.MangaInfo.CoverLink) <> '') then
         try
           FInfo.HTTP.Document.Clear;
@@ -168,24 +167,49 @@ end;
 procedure TGetMangaInfosThread.LoadCover;
 var
   bmp:TMemBitmap;
+  ext: String;
+  imgMagick: TImageMagickManager;
+  Output: TMemoryStream;
 begin
   FIsHasMangaCover:=false;
   with FInfo.HTTP do
-  if GetImageStreamExt(Document)='webp' then
   begin
-    bmp:=nil;
-    bmp:=WebPToMemBitmap(Document);
-    if Assigned(bmp) then
-     try
-       FCover.Bitmap:=bmp.Bitmap;
-     finally
-       FreeAndNil(bmp);
-     end
+    ext := GetImageStreamExt(Document);
+
+    if ext = 'webp' then
+    begin
+      bmp:=nil;
+      bmp:=WebPToMemBitmap(Document);
+      if Assigned(bmp) then
+       try
+         FCover.Bitmap:=bmp.Bitmap;
+       finally
+         FreeAndNil(bmp);
+       end
+      else
+        Exit;
+    end
     else
-      Exit;
-  end
-  else
-    FCover.LoadFromStream(FInfo.HTTP.Document);
+    if (ext = 'avif') or (ext = 'jxl') then
+    begin
+      imgMagick := TImageMagickManager.Instance;
+      if not imgMagick.PathFound then
+        Exit;
+      Output := imgMagick.ConvertStream(Document, 'png', True, ext);
+      if Output = nil then
+        Exit;
+      try
+        if Output.Size = 0 then
+          Exit;
+        Output.Position := 0;
+        FCover.LoadFromStream(Output);
+      finally
+        Output.Free;
+      end;
+    end
+    else
+      FCover.LoadFromStream(FInfo.HTTP.Document);
+  end;
   FIsHasMangaCover:=True;
 end;
 

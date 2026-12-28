@@ -40,7 +40,7 @@ type
 
 implementation
 
-uses Math, MemBitmap, webp, GraphType, MultiLog;
+uses Math, MemBitmap, webp, GraphType, ImgInfos, ImageMagickManager, MultiLog;
 
 constructor TImagePuzzle.Create(horBlockCount, verBlockCount: Integer);
 begin
@@ -267,6 +267,45 @@ begin
   end;
 end;
 
+function ConvertedBlobMatchesFormat(AStream: TStream; const AExt: String): Boolean;
+var
+  Hdr: array[0..11] of Byte;
+  N: Integer;
+  E: String;
+begin
+  Result := False;
+  E := LowerCase(AExt);
+  if (AStream = nil) or (AStream.Size < 2) then
+    Exit;
+  AStream.Position := 0;
+  N := AStream.Read(Hdr, SizeOf(Hdr));
+  if N < 2 then
+    Exit;
+  if E = 'webp' then
+    Result := (N >= 12) and (Hdr[0] = Ord('R')) and (Hdr[1] = Ord('I')) and
+      (Hdr[2] = Ord('F')) and (Hdr[3] = Ord('F')) and (Hdr[8] = Ord('W')) and
+      (Hdr[9] = Ord('E')) and (Hdr[10] = Ord('B')) and (Hdr[11] = Ord('P'))
+  else if E = 'png' then
+    Result := (Hdr[0] = $89) and (Hdr[1] = Ord('P')) and (Hdr[2] = Ord('N')) and (Hdr[3] = Ord('G'))
+  else if E = 'jpg' then
+    Result := (Hdr[0] = $FF) and (Hdr[1] = $D8)
+  else if E = 'gif' then
+    Result := (Hdr[0] = Ord('G')) and (Hdr[1] = Ord('I')) and (Hdr[2] = Ord('F'))
+  else if E = 'bmp' then
+    Result := (Hdr[0] = Ord('B')) and (Hdr[1] = Ord('M'))
+  else if E = 'avif' then
+    Result := (N >= 12) and (Hdr[4] = Ord('f')) and (Hdr[5] = Ord('t')) and
+      (Hdr[6] = Ord('y')) and (Hdr[7] = Ord('p')) and (Hdr[8] = Ord('a')) and
+      (Hdr[9] = Ord('v')) and (Hdr[10] = Ord('i')) and
+      ((Hdr[11] = Ord('f')) or (Hdr[11] = Ord('s')))
+  else if E = 'jxl' then
+    Result := ((Hdr[0] = $FF) and (Hdr[1] = $0A)) or
+      ((N >= 8) and (Hdr[4] = Ord('J')) and (Hdr[5] = Ord('X')) and
+       (Hdr[6] = Ord('L')) and (Hdr[7] = Ord(' ')))
+  else
+    Result := True;
+end;
+
 procedure TImagePuzzle.DeScramble(input, output: TStream);
 var
   image, result: TPicture;
@@ -281,6 +320,10 @@ var
   width, height: Integer;
   srcLine, dstLine: PByte;
   ext: String = 'jpg';
+  inputExt: String;
+  converted: TMemoryStream;
+  pngIntermediate: TMemoryStream;
+  written: Boolean;
   Uneven: Boolean;
   ColX, ColW, RowY, RowH: TIntegerDynArray;
   c, sumSize, rotation: Integer;
@@ -317,11 +360,41 @@ begin
     memStream.LoadFromStream(input);
     memStream.Position := 0;
 
+    inputExt := LowerCase(GetImageStreamExt(memStream));
+
+    if inputExt = 'jpg' then
+      ext := 'jpg'
+    else
+      ext := 'png';
+
+    if (inputExt = 'avif') or (inputExt = 'jxl') then
+    begin
+      if not TImageMagickManager.Instance.PathFound then
+      begin
+        LogAndFail('decoding ' + inputExt + ' requires ImageMagick');
+        Exit;
+      end;
+      converted := TImageMagickManager.Instance.ConvertStream(memStream, 'png', True, inputExt);
+      if converted = nil then
+      begin
+        LogAndFail('ImageMagick could not decode ' + inputExt + ' input: ' +
+          TImageMagickManager.Instance.LastError);
+        Exit;
+      end;
+      try
+        memStream.Clear;
+        converted.Position := 0;
+        memStream.CopyFrom(converted, converted.Size);
+      finally
+        converted.Free;
+      end;
+      memStream.Position := 0;
+    end;
+
     tmpMemBitmap := WebPToMemBitmap(memStream);
     if Assigned(tmpMemBitmap) then
     begin
       try
-        ext := 'png';
         width := tmpMemBitmap.Width;
         height := tmpMemBitmap.Height;
         if (width <= 0) or (height <= 0) then
@@ -339,10 +412,6 @@ begin
     begin
       memStream.Position := 0;
       image.LoadFromStream(memStream);
-      if image.Graphic is TPortableNetworkGraphic then
-      begin
-        ext := 'png';
-      end;
       if (image.Graphic = nil) or (image.Width <= 0) or (image.Height <= 0) then
       begin
         LogAndFail('could not decode image');
@@ -505,7 +574,68 @@ begin
     result.Bitmap.LoadFromIntfImage(dstIntf);
     output.Position := 0;
     output.Size := 0;
-    result.SaveToStreamWithFileExt(output, ext);
+
+    written := False;
+    if inputExt = '' then
+    begin
+      Logger.SendError(Self.ClassName + '.DeScramble: input format not recognized, saving as PNG');
+    end
+    else if (inputExt = 'png') or (inputExt = 'jpg') then
+    begin
+      // native encoder path (fallback below)
+    end
+    else if not TImageMagickManager.Instance.PathFound then
+    begin
+      Logger.SendError(Self.ClassName + '.DeScramble: ' + inputExt +
+        ' input cannot be re-encoded without the bundled ImageMagick, saving as PNG');
+    end
+    else if not TImageMagickManager.Instance.IsFormatSupported(inputExt) then
+    begin
+      Logger.SendError(Self.ClassName + '.DeScramble: ' + inputExt +
+        ' is not a writable format, saving as PNG');
+    end
+    else
+    begin
+      pngIntermediate := TMemoryStream.Create;
+      converted := nil;
+      try
+        result.SaveToStreamWithFileExt(pngIntermediate, 'png');
+        pngIntermediate.Position := 0;
+        if pngIntermediate.Size = 0 then
+        begin
+          Logger.SendError(Self.ClassName + '.DeScramble: PNG intermediate is empty, saving as PNG');
+        end
+        else
+        begin
+          converted := TImageMagickManager.Instance.ConvertStream(pngIntermediate, inputExt, False, 'png');
+          if (converted <> nil) and ConvertedBlobMatchesFormat(converted, inputExt) then
+          begin
+            output.Position := 0;
+            output.Size := 0;
+            converted.Position := 0;
+            output.CopyFrom(converted, converted.Size);
+            output.Position := 0;
+            written := True;
+          end
+          else
+          begin
+            if converted <> nil then
+              Logger.SendError(Self.ClassName + '.DeScramble: ImageMagick re-encode to ' +
+                inputExt + ' returned unexpected data (not ' + inputExt + ' bytes), saving as PNG')
+            else
+              Logger.SendError(Self.ClassName + '.DeScramble: ImageMagick re-encode to ' +
+                inputExt + ' failed (' + TImageMagickManager.Instance.LastError +
+                '), saving as PNG');
+          end;
+        end;
+      finally
+        converted.Free;
+        pngIntermediate.Free;
+      end;
+    end;
+
+    if not written then
+      result.SaveToStreamWithFileExt(output, ext);
   finally
     dstIntf.Free;
     srcIntf.Free;

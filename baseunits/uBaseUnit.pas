@@ -2387,8 +2387,10 @@ end;
 
 function SaveImageStreamToFile(Stream: TMemoryStream; Path, FileName: String; Age: LongInt): String;
 var
-  FilePath, PathDirectory, FileExt: String;
+  FilePath, PathDirectory, FileExt, ConvertExt: String;
   FileStream: TFileStream;
+  ConvertedStream: TMemoryStream;
+  imgMagick: TImageMagickManager;
 begin
   Result := '';
 
@@ -2407,6 +2409,31 @@ begin
   begin
     FileExt := GetImageStreamExt(Stream);
 
+    ConvertExt := '';
+    if TImageMagickManager.Instance.Enabled then
+    begin
+      ConvertExt := LowerCase(TImageMagickManager.Instance.SaveAs);
+      if (FileExt <> '') and (LowerCase(FileExt) = ConvertExt) then
+        ConvertExt := '';
+    end;
+
+    if ConvertExt <> '' then
+    begin
+      imgMagick := TImageMagickManager.Instance;
+      if imgMagick.PathFound then
+      begin
+        ConvertedStream := imgMagick.ConvertStream(Stream, ConvertExt, False, FileExt);
+        if ConvertedStream <> nil then
+        begin
+          Stream.Clear;
+          Stream.CopyFrom(ConvertedStream, ConvertedStream.Size);
+          Stream.Position := 0;
+          FileExt := ConvertExt;
+          ConvertedStream.Free;
+        end;
+      end;
+    end
+    else
     if not TImageMagickManager.Instance.Enabled then
     begin
       if FileExt = 'png' then
@@ -2521,6 +2548,13 @@ begin
     begin
       Exit(s);
     end;
+  end;
+
+  if TImageMagickManager.Instance.Enabled then
+  begin
+    s := AFileName + '.' + LowerCase(TImageMagickManager.Instance.SaveAs);
+    if FileExists(s) then
+      Exit(s);
   end;
 
   Result := '';
@@ -2641,6 +2675,8 @@ begin
     '.gif': Result := 'image/gif';
     '.bmp': Result := 'image/bmp';
     '.webp': Result := 'image/webp';
+    '.avif': Result := 'image/avif';
+    '.jxl': Result := 'image/jxl';
     else Result := '';
   end;
 end;

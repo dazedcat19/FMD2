@@ -85,7 +85,6 @@ type
     cbWebPSaveAs: TComboBox;
     cbPNGCompressionLevel: TComboBox;
     cbImageMagickSaveAs: TComboBox;
-    cbImageMagickCompression: TComboBox;
     deDownloadFilterCustomDateFrom: TDateEdit;
     deDownloadFilterCustomDateTo: TDateEdit;
     edCustomGenres: TCustomEdit;
@@ -123,7 +122,6 @@ type
     lbDarkmodeHint: TLabel;
     lbDownloadFilterCustomDateFrom: TLabel;
     lbDownloadFilterCustomDateTo: TLabel;
-    lbImageMagickCompression: TLabel;
     lbImageMagickQuality: TLabel;
     lbImageMagickHint: TLabel;
     lbOptionMaxFavoriteThreads: TLabel;
@@ -206,6 +204,8 @@ type
     btDownloadSplit: TSpeedButton;
     sbGeneralSettings: TScrollBox;
     seImageMagickQuality: TSpinEdit;
+    seImageMagickParallel: TSpinEdit;
+    lbImageMagickParallel: TLabel;
     seOptionMaxFavoriteThreads: TSpinEdit;
     seOptionMaxUpdateListThreads: TSpinEdit;
     seOptionMaxBackgroundLoadThreads: TSpinEdit;
@@ -715,6 +715,7 @@ type
     procedure DisableAddToFavorites(const AModule: Pointer);
   private
     PrevWindowState: TWindowState;
+    FImageMagickParallelLoaded: Integer;
     procedure vtDownloadMoveItems(NextIndex : Cardinal; Mode : TDropMode);
   protected
     procedure FMDInstanceReceiveMsg(Sender: TObject);
@@ -2514,8 +2515,8 @@ begin
     AddToAboutStatus('OpenSSL Version', s);
   end;
 
-  if WebPLibHandle = 0 then InitWebPModule;
-  if WebPLibHandle <> 0 then try AddToAboutStatus('WebP Version', WebPGetVersion); except end;
+  if not IsWebPModuleLoaded then InitWebPModule;
+  if IsWebPModuleLoaded then try AddToAboutStatus('WebP Version', WebPGetVersion); except end;
   if BrotliLibHandle = 0 then InitBrotliModule;
   if BrotliLibHandle <> 0 then try AddToAboutStatus('Brotli Version', BrotliGetVersion); except end;
   if ZstdLibHandle = 0 then InitZstdModule;
@@ -4195,7 +4196,7 @@ begin
   if pcMain.ActivePage = tsFavorites then
   begin
     vtFavorites.Repaint;
-	if vtFavorites.SelectedCount > 0 then
+    if vtFavorites.SelectedCount > 0 then
       sbMain.Panels[0].Text := Format(RS_Selected, [vtFavorites.SelectedCount])
     else
       sbMain.Panels[0].Text := ''
@@ -5925,6 +5926,21 @@ begin
     if TImageMagickManager.Instance.PathFound then
     begin
       ckImageMagick.Checked := ReadBool('imagemagick', 'ImageMagickEnabled', False);
+    end
+    else
+    begin
+      ckImageMagick.Checked := False;
+      ckImageMagick.Enabled := False;
+      gbImageMagick.Enabled := False;
+      lbImageMagickSaveAs.Enabled := False;
+      cbImageMagickSaveAs.Enabled := False;
+      lbImageMagickQuality.Enabled := False;
+      seImageMagickQuality.Enabled := False;
+      lbImageMagickParallel.Enabled := False;
+      seImageMagickParallel.Enabled := False;
+      gbImageMagick.Hint := RS_ImageMagickNotFoundHint;
+      lbImageMagickHint.Hint := RS_ImageMagickNotFoundHint;
+      Logger.Send('ImageMagickManager: files not found, conversion stays disabled');
     end;
 
     cbImageMagickSaveAs.ItemIndex := cbImageMagickSaveAs.Items.IndexOf(ReadString('imagemagick', 'ImageMagickSaveAs', 'JPEG'));
@@ -5933,13 +5949,9 @@ begin
       cbImageMagickSaveAs.ItemIndex := 0;
     end;
 
-    cbImageMagickCompression.ItemIndex := cbImageMagickCompression.Items.IndexOf(ReadString('imagemagick', 'ImageMagickCompression', 'None'));
-    if cbImageMagickCompression.ItemIndex = -1 then
-    begin
-      cbImageMagickCompression.ItemIndex := 0;
-    end;
-
     seImageMagickQuality.Value := ReadInteger('imagemagick', 'ImageMagickQuality', 75);
+    seImageMagickParallel.Value := ReadInteger('imagemagick', 'ImageMagickParallel', 1);
+    FImageMagickParallelLoaded := seImageMagickParallel.Value;
 
     // update
     cbOptionAutoCheckLatestVersion.Checked := ReadBool('update', 'AutoCheckLatestVersion', True);
@@ -6059,11 +6071,11 @@ begin
       WriteInteger('connections', 'ConnectionTimeout', seOptionConnectionTimeout.Value);
       if DefaultUserAgent <> UserAgentDefault then
       begin
-	WriteString('connections', 'DefaultUserAgent', DefaultUserAgent);
+        WriteString('connections', 'DefaultUserAgent', DefaultUserAgent);
       end
       else
       begin
-	WriteString('connections', 'DefaultUserAgent', '');
+        WriteString('connections', 'DefaultUserAgent', '');
       end;
 
       // proxy
@@ -6122,11 +6134,8 @@ begin
         WriteString('imagemagick', 'ImageMagickSaveAs', cbImageMagickSaveAs.Items.ValueFromIndex[cbImageMagickSaveAs.ItemIndex]);
       end;
 
-      if cbImageMagickCompression.ItemIndex > -1 then
-      begin
-        WriteString('imagemagick', 'ImageMagickCompression', cbImageMagickCompression.Items.ValueFromIndex[cbImageMagickCompression.ItemIndex]);
-      end;
       WriteInteger('imagemagick', 'ImageMagickQuality', seImageMagickQuality.Value);
+      WriteInteger('imagemagick', 'ImageMagickParallel', seImageMagickParallel.Value);
 
       // update
       WriteBool('update', 'AutoCheckLatestVersion', cbOptionAutoCheckLatestVersion.Checked);
@@ -6205,12 +6214,12 @@ begin
         cbSelectManga.ItemIndex := 0;
 
         // Disable download manga list dialog when applying options:
-  	b := cbOptionShowDownloadMangalistDialog.Checked;
-	cbOptionShowDownloadMangalistDialog.Checked := False;
+        b := cbOptionShowDownloadMangalistDialog.Checked;
+        cbOptionShowDownloadMangalistDialog.Checked := False;
         cbSelectMangaEditingDone(cbSelectManga);
 
-	// Revert state back to like it was before:
-	cbOptionShowDownloadMangalistDialog.Checked := b;
+        // Revert state back to like it was before:
+        cbOptionShowDownloadMangalistDialog.Checked := b;
       end
       else
       begin
@@ -6316,16 +6325,17 @@ begin
     OptionJPEGQuality := seJPEGQuality.Value;
 
     // imagemagick
-    TImageMagickManager.Instance.Enabled := ckImageMagick.Checked;
+    TImageMagickManager.Instance.Enabled := ckImageMagick.Checked and TImageMagickManager.Instance.PathFound;
     if cbImageMagickSaveAs.ItemIndex > -1 then
     begin
       TImageMagickManager.Instance.SaveAs := cbImageMagickSaveAs.Items[cbImageMagickSaveAs.ItemIndex];
     end;
-    if cbImageMagickCompression.ItemIndex > -1 then
-    begin
-      TImageMagickManager.Instance.Compression := cbImageMagickCompression.Items[cbImageMagickCompression.ItemIndex];
-    end;
     TImageMagickManager.Instance.Quality := seImageMagickQuality.Value;
+    if seImageMagickParallel.Value <> FImageMagickParallelLoaded then
+    begin
+      FImageMagickParallelLoaded := seImageMagickParallel.Value;
+    end;
+    TImageMagickManager.Instance.ParallelConversions := seImageMagickParallel.Value;
 
     // update
     OptionAutoCheckLatestVersion := cbOptionAutoCheckLatestVersion.Checked;

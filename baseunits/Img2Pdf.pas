@@ -36,7 +36,7 @@ interface
 uses
   Classes, SysUtils, LazFileUtils, FPimage, ImgInfos, MemBitmap,
   FPReadJPEG, FPWriteJPEG, FPReadPNG, JPEGLib, JdAPImin, JDataSrc, Jerror,
-  zstream, AnimatedGif, MultiLog;
+  zstream, AnimatedGif, MultiLog, ImageMagickManager;
 
 type
   TCompressionQuality = 0..100;
@@ -194,27 +194,93 @@ begin
   end;
 end;
 
+function DecodeToPNGStream(const PageInfo: TPageInfo): TMemoryStream;
+var
+  AFS: TMemoryStream;
+  MBM: TMemBitmap;
+  WRT: TFPWriterPNG;
+begin
+  Result := nil;
+  if (PageInfo.Ext = 'avif') or (PageInfo.Ext = 'jxl') then
+  begin
+    AFS := TMemoryStream.Create;
+    try
+      AFS.LoadFromFile(PageInfo.FileName);
+      Result := TImageMagickManager.Instance.ConvertStream(AFS, 'png', True, PageInfo.Ext);
+    finally
+      AFS.Free;
+    end;
+    Exit;
+  end;
+  if PageInfo.Ext = 'webp' then
+  begin
+    AFS := TMemoryStream.Create;
+    Result := TMemoryStream.Create;
+    try
+      AFS.LoadFromFile(PageInfo.FileName);
+      MBM := WebPToMemBitmap(AFS);
+      if MBM = nil then
+        raise Exception.Create('webp decode failed: ' + PageInfo.FileName);
+      try
+        WRT := TFPWriterPNG.Create;
+        try
+          WRT.Indexed := False;
+          WRT.UseAlpha := MBM.HasTransparentPixels;
+          MBM.SaveToStream(Result, WRT);
+        finally
+          WRT.Free;
+        end;
+      finally
+        MBM.Free;
+      end;
+    except
+      FreeAndNil(Result);
+    end;
+  end;
+end;
+
 procedure JPEGCompressToPageInfo(const PageInfo: TPageInfo);
 var
   IMG: TFPMemoryImage;
   RDR: TFPCustomImageReader;
-  AFS: TFileStream;
+  AFS: TStream;
   WRT: TFPWriterJPEG;
+  Decoded: TMemoryStream;
 begin
   PageInfo.Filter := 'DCTDecode';
   IMG := TFPMemoryImage.Create(0, 0);
+  Decoded := nil;
+  RDR := nil;
+  AFS := nil;
   try
     try
-      RDR := GetImageExtReaderClass(PageInfo.Ext).Create;
-      AFS := TFileStream.Create(PageInfo.FileName, fmOpenRead or fmShareDenyWrite);
-      IMG.LoadFromStream(AFS, RDR);
-      if (RDR is TFPReaderJPEG) and TFPReaderJPEG(RDR).GrayScale then
-        PageInfo.ColorSpace := 'DeviceGray'
-      else
+      if (PageInfo.Ext = 'webp') or (PageInfo.Ext = 'avif') or (PageInfo.Ext = 'jxl') then
+      begin
+        Decoded := DecodeToPNGStream(PageInfo);
+        if Decoded = nil then
+          raise Exception.Create('could not decode ' + PageInfo.Ext + ': ' + PageInfo.FileName);
+        RDR := TFPReaderPNG.Create;
+        AFS := Decoded;
+        IMG.LoadFromStream(AFS, RDR);
         PageInfo.ColorSpace := 'DeviceRGB';
+      end
+      else
+      begin
+        RDR := GetImageExtReaderClass(PageInfo.Ext).Create;
+        AFS := TFileStream.Create(PageInfo.FileName, fmOpenRead or fmShareDenyWrite);
+        try
+          IMG.LoadFromStream(AFS, RDR);
+          if (RDR is TFPReaderJPEG) and TFPReaderJPEG(RDR).GrayScale then
+            PageInfo.ColorSpace := 'DeviceGray'
+          else
+            PageInfo.ColorSpace := 'DeviceRGB';
+        finally
+          AFS.Free;
+          AFS := nil;
+        end;
+      end;
     finally
       RDR.Free;
-      AFS.Free;
     end;
     WRT := TFPWriterJPEG.Create;
     try
@@ -225,6 +291,7 @@ begin
       WRT.Free;
     end;
   finally
+    Decoded.Free;
     IMG.Free;
   end;
 end;
@@ -343,6 +410,10 @@ begin
   end;
 end;
 
+{ forward: defined after ImageToPageInfo below }
+procedure ConvertedToPageInfo(const PageInfo: TPageInfo); forward;
+procedure ImageToPageInfo(const PageInfo: TPageInfo); forward;
+
 procedure WEBPToPageInfo(const PageInfo: TPageInfo);
 var
   AMS: TMemoryStream;
@@ -372,6 +443,31 @@ begin
     PNGToPageInfo(PageInfo, AMS);
   finally
     AMS.Free;
+  end;
+end;
+
+procedure ConvertedToPageInfo(const PageInfo: TPageInfo);
+var
+  AFS: TFileStream;
+  Converted: TMemoryStream;
+begin
+  AFS := TFileStream.Create(PageInfo.FileName, fmOpenRead or fmShareDenyWrite);
+  try
+    Converted := TImageMagickManager.Instance.ConvertStream(AFS, 'png', True, PageInfo.Ext);
+    if Converted <> nil then
+    try
+      PNGToPageInfo(PageInfo, Converted);
+    finally
+      Converted.Free;
+    end
+    else
+    begin
+      Logger.SendError('Img2Pdf: failed to convert ' + PageInfo.FileName +
+        ' with ImageMagick (' + TImageMagickManager.Instance.LastError + ')');
+      ImageToPageInfo(PageInfo);
+    end;
+  finally
+    AFS.Free;
   end;
 end;
 
@@ -461,6 +557,7 @@ procedure TPageInfo.LoadImageData;
 begin
   if Assigned(Stream) then Exit;
   if Ext = '' then Exit;
+
   Stream := TMemoryStream.Create;
   try
     if (Ext = 'jpg') and (Owner.CompressionQuality >= 75) then
@@ -474,6 +571,9 @@ begin
     else
     if Ext = 'webp' then
       WEBPToPageInfo(Self)
+    else
+    if (Ext = 'avif') or (Ext = 'jxl') then
+      ConvertedToPageInfo(Self)
     { else }
     { if Ext = 'gif' then }
       { GIFToPageInfo(Self) }

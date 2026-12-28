@@ -5,11 +5,7 @@ unit webp;
 interface
 
 uses
-  Classes, SysUtils, MemBitmap, Dynlibs;
-
-var
-  WebPLibHandle: TLibHandle = 0;
-  DLLWebPName: String = {$IFDEF LINUX} 'libwebp.so' {$ELSE} 'libwebp.dll' {$ENDIF};
+  Classes, SysUtils, MemBitmap, ImageMagickManager;
 
 function IsWebPModuleLoaded: Boolean;
 procedure InitWebPModule;
@@ -19,134 +15,55 @@ function WebPGetVersion: String;
 
 implementation
 
-uses
-  SyncObjs;
-
-type
-  TWebPGetInfo = function (data: Pointer; data_size: UInt32; width, height: pInt32): Int32; cdecl;
-  TWebPDecodeBGRAInto = function (data: Pointer; data_size: UInt32; output: Pointer; output_size: UInt32; stride: Int32): pInt32; cdecl;
-  TWebPGetDecoderVersion = function (): Int32; cdecl;
-
-var
-  pWebPGetInfo: TWebPGetInfo = nil;
-  pWebPDecodeBGRAInto: TWebPDecodeBGRAInto = nil;
-  pWebPGetDecoderVersion: TWebPGetDecoderVersion = nil;
-  webpCS: TCriticalSection;
-  webpLibLoaded: Boolean = False;
-
-resourcestring
-  SErrLoadFailed = 'Can not load WebP codec library "%s". Check your installation.';
-
 function IsWebPModuleLoaded: Boolean;
 begin
-  Result := webpLibLoaded;
+  Result := TImageMagickManager.Instance.PathFound;
 end;
 
 procedure InitWebPModule;
 begin
-  if IsWebPModuleLoaded then Exit;
-  webpCS.Enter;
-  try
-    if not IsWebPModuleLoaded then begin
-      WebPLibHandle := LoadLibrary(PChar(DLLWebPName));
-      if WebPLibHandle <> 0 then begin
-        pWebPGetInfo := TWebPGetInfo(GetProcAddress(WebPLibHandle, 'WebPGetInfo'));
-        pWebPDecodeBGRAInto := TWebPDecodeBGRAInto(GetProcAddress(WebPLibHandle, 'WebPDecodeBGRAInto'));
-        pWebPGetDecoderVersion := TWebPGetDecoderVersion(GetProcAddress(WebPLibHandle, 'WebPGetDecoderVersion'));
-        webpLibLoaded := True;
-      end else
-        raise EInOutError.CreateFmt(SErrLoadFailed, [DLLWebPName]);
-    end;
-  finally
-    webpCS.Leave;
-  end;
+  // nothing to do here anymore (kept for interface compatibility)
 end;
 
 procedure DestroyWebPModule;
 begin
-  webpCS.Enter;
-  try
-    if IsWebPModuleLoaded then begin
-      if WebPLibHandle <> 0 then begin
-        pWebPGetInfo := nil;
-        pWebPDecodeBGRAInto := nil;
-        pWebPGetDecoderVersion := nil;
-        FreeLibrary(WebPLibHandle);
-        WebPLibHandle := 0;
-      end;
-      webpLibLoaded := False;
-    end;
-  finally
-    webpCS.Leave;
-  end;
-end;
-
-function WebPGetInfo(data: Pointer; data_size: UInt32; width, height: pInt32): Int32;
-begin
-  if IsWebPModuleLoaded and Assigned(pWebPGetInfo) then
-    Result := pWebPGetInfo(data, data_size, width, height)
-  else
-    Result := 0;
-end;
-
-function WebPDecodeBGRAInto(data: Pointer; data_size: UInt32; output: Pointer; output_size: UInt32; stride: Int32): pInt32;
-begin
-  if IsWebPModuleLoaded and Assigned(pWebPDecodeBGRAInto) then
-    Result := pWebPDecodeBGRAInto(data, data_size, output, output_size, stride)
-  else
-    Result := nil;
-end;
-
-function WebPGetDecoderVersion: Int32;
-begin
-  if IsWebPModuleLoaded and Assigned(pWebPGetDecoderVersion) then
-    Result := pWebPGetDecoderVersion()
-  else
-    Result := 0;
-end;
-
-function WebPGetVersion: String;
-var
-  ver: Int32;
-begin
-  Result := '';
-  ver := WebPGetDecoderVersion;
-  if ver > 0 then begin
-    Result := Format('%d.%d.%d', [(ver shr 16) and $ff, (ver shr 8) and $ff, ver and $ff]);
-  end;
+  // MagickWandTerminus is handled by TImageMagickManager.Finalize
 end;
 
 function WebPToMemBitmap(webp: TMemoryStream): TMemBitmap;
 var
-  e, width, height, stride: Integer;
-  scan: pInt32;
-  r: TMemBitmap;
+  imgMagick: TImageMagickManager;
+  Output: TMemoryStream;
 begin
   Result := nil;
-  if webp = nil then Exit;
-
-  e := WebPGetInfo(webp.Memory, webp.Size, @width, @height);
-  if e = 0 then Exit;
-
-  r := TMemBitmap.Create(width, height);
-  stride := (r.ScanLine[1] - r.ScanLine[0]) * SizeOf(TMemPixel);
-  scan := WebPDecodeBGRAInto(webp.Memory, webp.Size,
-    r.ScanLine[0], stride * height, stride);
-
-  if scan <> PLongint(r.ScanLine[0]) then begin
-    r.Free;
+  if (webp = nil) or (webp.Size = 0) then
     Exit;
-  end;
 
-  Result := r;
+  imgMagick := TImageMagickManager.Instance;
+  if not imgMagick.PathFound then
+    Exit;
+
+  Output := imgMagick.ConvertStream(webp, 'bmp', True, 'webp');
+  if Output = nil then
+    Exit;
+  try
+    if Output.Size = 0 then
+      Exit;
+    Output.Position := 0;
+    Result := TMemBitmap.Create(0, 0);
+    try
+      Result.LoadFromStream(Output);
+    except
+      FreeAndNil(Result);
+    end;
+  finally
+    Output.Free;
+  end;
 end;
 
-initialization
-  webpCS := TCriticalSection.Create;
-
-finalization
-  DestroyWebPModule;
-  webpCS.Free;
+function WebPGetVersion: String;
+begin
+  Result := 'ImageMagick';
+end;
 
 end.
-
