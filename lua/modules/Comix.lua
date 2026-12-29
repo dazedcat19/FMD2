@@ -36,50 +36,63 @@ local function GetMangaListFetchScript(page, is_headless)
 	await page.evaluateOnNewDocument(hookCode);
 	await page.reload({ waitUntil: 'domcontentloaded', timeout: 90000 });
 
-	const resultJSON = await page.evaluate(async (pageNumber, isHeadless) => {
-		return await new Promise((resolve) => {
-			let submitted = false;
-			let watchdog = null;
-			const finish = (data) => {
-				if (submitted) return;
-				submitted = true;
-				if (watchdog) clearTimeout(watchdog);
-				clearInterval(poll);
-				resolve(data);
-			};
-			const maxWait = isHeadless ? 10000 : 45000;
-			watchdog = setTimeout(() => finish({ error: 'Timed out waiting for browse data' }), maxWait);
-			const isMangaItems = (items) => items.length > 0 && items.every((item) => item &&
-				typeof item.title === 'string' &&
-				(typeof item.hid === 'string' || typeof item.url === 'string'));
-			const poll = setInterval(() => {
-				if (isHeadless) {
-					const hasWaf = document.querySelector('iframe[src*="@waf/challenge"], iframe[src*="challenges.cloudflare.com"], iframe[src*="turnstile"], div#cf-turnstile, .cf-turnstile, #challenge-stage, #challenge-form');
-					const isCfTitle = /Just a moment|Attention Required|Cloudflare/i.test(document.title || '');
-					if (hasWaf || isCfTitle) {
-						finish({ error: 'Timed out waiting for browse data (Cloudflare challenge detected)' });
-						return;
-					}
-				}
-				const payloads = window.__comixBrowsePayloads || [];
-				for (const result of payloads) {
-					if (!isMangaItems(result.items)) continue;
-					const meta = result.meta || {};
-					if (typeof meta.page === 'number' && meta.page !== pageNumber) continue;
-					const lastPage = (typeof meta.lastPage === 'number' && meta.lastPage) ||
-						(typeof meta.last_page === 'number' && meta.last_page) || null;
-					finish({
-						items: result.items.map((m) => ({
-							url: (typeof m.url === 'string' && m.url) || ('/title/' + m.hid),
-							title: m.title
-						})),
-						lastPage: lastPage
-					});
-					return;
-				}
-			}, 100);
-		});
-	}, ]] .. page .. [[, ]] .. headless_val .. [[);
+	let resultJSON = null;
+	for (let attempt = 0; attempt < 10; attempt++) {
+		try {
+			resultJSON = await page.evaluate(async (pageNumber, isHeadless) => {
+				return await new Promise((resolve) => {
+					let submitted = false;
+					let watchdog = null;
+					const finish = (data) => {
+						if (submitted) return;
+						submitted = true;
+						if (watchdog) clearTimeout(watchdog);
+						clearInterval(poll);
+						resolve(data);
+					};
+					const maxWait = isHeadless ? 10000 : 45000;
+					watchdog = setTimeout(() => finish({ error: 'Timed out waiting for browse data' }), maxWait);
+					const isMangaItems = (items) => items.length > 0 && items.every((item) => item &&
+						typeof item.title === 'string' &&
+						(typeof item.hid === 'string' || typeof item.url === 'string'));
+					const poll = setInterval(() => {
+						if (isHeadless) {
+							const hasWaf = document.querySelector('iframe[src*="@waf/challenge"], iframe[src*="challenges.cloudflare.com"], iframe[src*="turnstile"], div#cf-turnstile, .cf-turnstile, #challenge-stage, #challenge-form');
+							const isCfTitle = /Just a moment|Attention Required|Cloudflare/i.test(document.title || '');
+							if (hasWaf || isCfTitle) {
+								finish({ error: 'Timed out waiting for browse data (Cloudflare challenge detected)' });
+								return;
+							}
+						}
+						const payloads = window.__comixBrowsePayloads || [];
+						for (const result of payloads) {
+							if (!isMangaItems(result.items)) continue;
+							const meta = result.meta || {};
+							if (typeof meta.page === 'number' && meta.page !== pageNumber) continue;
+							const lastPage = (typeof meta.lastPage === 'number' && meta.lastPage) ||
+								(typeof meta.last_page === 'number' && meta.last_page) || null;
+							finish({
+								items: result.items.map((m) => ({
+									url: (typeof m.url === 'string' && m.url) || ('/title/' + m.hid),
+									title: m.title
+								})),
+								lastPage: lastPage
+							});
+							return;
+						}
+					}, 100);
+				});
+			}, ]] .. page .. [[, ]] .. headless_val .. [[);
+			break;
+		} catch (e) {
+			const msg = String(e.message || e);
+			if (attempt < 9 && (msg.includes('Execution context was destroyed') || msg.includes('Cannot find context with specified id'))) {
+				await new Promise((r) => setTimeout(r, 1500));
+				continue;
+			}
+			throw e;
+		}
+	}
 
 	console.log(JSON.stringify(resultJSON));
 	]]
@@ -120,137 +133,150 @@ local function GetChapterFetchScript(mid, is_headless)
 	await page.evaluateOnNewDocument(hookCode);
 	await page.reload({ waitUntil: 'domcontentloaded', timeout: 90000 });
 
-	const resultJSON = await page.evaluate(async (mangaId, isHeadless) => {
-		let info = null;
-		const initialPages = [];
+	let resultJSON = null;
+	for (let attempt = 0; attempt < 10; attempt++) {
 		try {
-			const initialData = document.querySelector('script#initial-data');
-			if (initialData) {
-				const queries = JSON.parse(initialData.textContent).queries || {};
-				for (const key of Object.keys(queries)) {
-					if (key.includes('"detail"')) {
-						info = queries[key];
-					}
-					if (key.includes('"chapters"') || key.includes('"chapter"')) {
-						const holder = queries[key];
-						if (holder && holder.items && holder.meta) {
-							initialPages.push(holder);
+			resultJSON = await page.evaluate(async (mangaId, isHeadless) => {
+				let info = null;
+				const initialPages = [];
+				try {
+					const initialData = document.querySelector('script#initial-data');
+					if (initialData) {
+						const queries = JSON.parse(initialData.textContent).queries || {};
+						for (const key of Object.keys(queries)) {
+							if (key.includes('"detail"')) {
+								info = queries[key];
+							}
+							if (key.includes('"chapters"') || key.includes('"chapter"')) {
+								const holder = queries[key];
+								if (holder && holder.items && holder.meta) {
+									initialPages.push(holder);
+								}
+							}
 						}
 					}
-				}
-			}
-		} catch (e) {}
+				} catch (e) {}
 
-		try {
-			return await new Promise((resolve) => {
-				let settled = false;
-				let watchdog = null;
-				const startTime = Date.now();
+				try {
+					return await new Promise((resolve) => {
+						let settled = false;
+						let watchdog = null;
+						const startTime = Date.now();
 
-				const finish = (data) => {
-					if (settled) return;
-					settled = true;
-					if (watchdog) clearTimeout(watchdog);
-					clearInterval(poll);
-					resolve(data);
-				};
-				const fail = (message) => finish({ error: String(message) });
-				const resetWatchdog = () => {
-					if (watchdog) clearTimeout(watchdog);
-					watchdog = setTimeout(() => fail('Timed out waiting for chapter data'), isHeadless ? 20000 : 90000);
-				};
+						const finish = (data) => {
+							if (settled) return;
+							settled = true;
+							if (watchdog) clearTimeout(watchdog);
+							clearInterval(poll);
+							resolve(data);
+						};
+						const fail = (message) => finish({ error: String(message) });
+						const resetWatchdog = () => {
+							if (watchdog) clearTimeout(watchdog);
+							watchdog = setTimeout(() => fail('Timed out waiting for chapter data'), isHeadless ? 20000 : 90000);
+						};
 
-				const maxPages = 1000;
-				const pagesInFlight = 6;
-				const chapters = [];
-				const received = new Map();
-				const isChapter = (item) => item &&
-					(typeof item.id === 'number' || typeof item.id === 'string') &&
-					typeof item.url === 'string';
-				let lastPage = null;
-				let nextToRead = 1;
-				let nextToRequest = 2;
-				let done = false;
+						const maxPages = 1000;
+						const pagesInFlight = 6;
+						const chapters = [];
+						const received = new Map();
+						const isChapter = (item) => item &&
+							(typeof item.id === 'number' || typeof item.id === 'string') &&
+							typeof item.url === 'string';
+						let lastPage = null;
+						let nextToRead = 1;
+						let nextToRequest = 2;
+						let done = false;
 
-				const navigateToPage = (page) => {
-					const url = new URL(location.href);
-					url.searchParams.set('page', String(page));
-					history.pushState(history.state, '', url);
-					dispatchEvent(new PopStateEvent('popstate', { state: history.state }));
-				};
+						const navigateToPage = (page) => {
+							const url = new URL(location.href);
+							url.searchParams.set('page', String(page));
+							history.pushState(history.state, '', url);
+							dispatchEvent(new PopStateEvent('popstate', { state: history.state }));
+						};
 
-				const advance = () => {
-					while (received.has(nextToRead)) {
-						const pageData = received.get(nextToRead);
-						received.delete(nextToRead);
-						chapters.push(...pageData.items);
-						const meta = pageData.meta;
-						if (!meta.hasNext || nextToRead >= lastPage) {
-							done = true;
-							chapters.sort((a, b) => (parseFloat(a.number) || 0) - (parseFloat(b.number) || 0) || (a.id || 0) - (b.id || 0));
-							finish({ items: chapters, info: info });
-							return;
+						const advance = () => {
+							while (received.has(nextToRead)) {
+								const pageData = received.get(nextToRead);
+								received.delete(nextToRead);
+								chapters.push(...pageData.items);
+								const meta = pageData.meta;
+								if (!meta.hasNext || nextToRead >= lastPage) {
+									done = true;
+									chapters.sort((a, b) => (parseFloat(a.number) || 0) - (parseFloat(b.number) || 0) || (a.id || 0) - (b.id || 0));
+									finish({ items: chapters, info: info });
+									return;
+								}
+								nextToRead++;
+							}
+							while (nextToRequest <= lastPage && nextToRequest < nextToRead + pagesInFlight) {
+								const page = nextToRequest++;
+								setTimeout(() => { try { navigateToPage(page); } catch (e) {} });
+							}
+						};
+
+						const handle = (holder) => {
+							if (done) return;
+							const items = holder.items;
+							const meta = holder.meta;
+							if (!meta || !Array.isArray(items) || items.length === 0) return;
+							if (!items.some(isChapter)) return;
+							const pageNum = typeof meta.page === 'number' ? meta.page : (typeof meta.current_page === 'number' ? meta.current_page : null);
+							if (pageNum === null) return;
+							if (pageNum < nextToRead || received.has(pageNum)) return;
+							if (lastPage === null) {
+								const totalPages = (typeof meta.lastPage === 'number' && meta.lastPage) || (typeof meta.last_page === 'number' && meta.last_page) || 1;
+								lastPage = Math.min(totalPages, maxPages);
+							}
+							received.set(pageNum, { items: items, meta: meta });
+							resetWatchdog();
+							advance();
+						};
+
+						for (const p of initialPages) {
+							handle(p);
 						}
-						nextToRead++;
-					}
-					while (nextToRequest <= lastPage && nextToRequest < nextToRead + pagesInFlight) {
-						const page = nextToRequest++;
-						setTimeout(() => { try { navigateToPage(page); } catch (e) {} });
-					}
-				};
 
-				const handle = (holder) => {
-					if (done) return;
-					const items = holder.items;
-					const meta = holder.meta;
-					if (!meta || !Array.isArray(items) || items.length === 0) return;
-					if (!items.some(isChapter)) return;
-					const pageNum = typeof meta.page === 'number' ? meta.page : (typeof meta.current_page === 'number' ? meta.current_page : null);
-					if (pageNum === null) return;
-					if (pageNum < nextToRead || received.has(pageNum)) return;
-					if (lastPage === null) {
-						const totalPages = (typeof meta.lastPage === 'number' && meta.lastPage) || (typeof meta.last_page === 'number' && meta.last_page) || 1;
-						lastPage = Math.min(totalPages, maxPages);
-					}
-					received.set(pageNum, { items: items, meta: meta });
-					resetWatchdog();
-					advance();
-				};
+						const poll = setInterval(() => {
+							if (isHeadless && chapters.length === 0) {
+								const isCf = /Just a moment|Attention Required|Cloudflare/i.test(document.title || '') ||
+									document.querySelector('iframe[src*="@waf/challenge"], iframe[src*="challenges.cloudflare.com"], iframe[src*="turnstile"], div#cf-turnstile, .cf-turnstile, #challenge-stage, #challenge-form');
+								if (isCf) {
+									fail('Timed out waiting for chapter data (Cloudflare challenge detected)');
+									return;
+								}
+							}
 
-				for (const p of initialPages) {
-					handle(p);
-				}
+							const queue = window.__comixChapterPages || [];
+							while (queue.length > 0) {
+								handle(queue.shift());
+								if (settled) return;
+							}
+						}, 100);
+						resetWatchdog();
 
-				const poll = setInterval(() => {
-					if (isHeadless && chapters.length === 0) {
-						const isCf = /Just a moment|Attention Required|Cloudflare/i.test(document.title || '') ||
-							document.querySelector('iframe[src*="@waf/challenge"], iframe[src*="challenges.cloudflare.com"], iframe[src*="turnstile"], div#cf-turnstile, .cf-turnstile, #challenge-stage, #challenge-form');
-						if (isCf) {
-							fail('Timed out waiting for chapter data (Cloudflare challenge detected)');
-							return;
+						if (!received.has(1)) {
+							navigateToPage(1);
+							setTimeout(() => { if (!received.has(1) && !done) navigateToPage(2); }, 1500);
+							setTimeout(() => { if (!received.has(1) && !done) navigateToPage(1); }, 3000);
+						} else {
+							advance();
 						}
-					}
-
-					const queue = window.__comixChapterPages || [];
-					while (queue.length > 0) {
-						handle(queue.shift());
-						if (settled) return;
-					}
-				}, 100);
-				resetWatchdog();
-
-				if (!received.has(1)) {
-					navigateToPage(1);
-					setTimeout(() => { if (!received.has(1) && !done) navigateToPage(2); }, 1500);
-					setTimeout(() => { if (!received.has(1) && !done) navigateToPage(1); }, 3000);
-				} else {
-					advance();
+					});
+				} catch (e) {
+					return { error: e.message || String(e) };
 				}
-			});
+			}, ]] .. string.format('%q', mid) .. [[, ]] .. headless_val .. [[);
+			break;
 		} catch (e) {
-			return { error: e.message || String(e) };
+			const msg = String(e.message || e);
+			if (attempt < 9 && (msg.includes('Execution context was destroyed') || msg.includes('Cannot find context with specified id'))) {
+				await new Promise((r) => setTimeout(r, 1500));
+				continue;
+			}
+			throw e;
 		}
-	}, ]] .. string.format('%q', mid) .. [[, ]] .. headless_val .. [[);
+	}
 
 	console.log(JSON.stringify(resultJSON));
 	]]
@@ -294,50 +320,64 @@ local function GetPageFetchScript(is_headless)
 	await page.evaluateOnNewDocument(hookCode);
 	await page.reload({ waitUntil: 'domcontentloaded', timeout: 90000 });
 
-	const resultJSON = await page.evaluate(async (isHeadless) => {
-		return await new Promise((resolve) => {
-			let submitted = false;
-			let watchdog = null;
-			const finish = (data) => {
-				if (submitted) return;
-				submitted = true;
-				if (watchdog) clearTimeout(watchdog);
-				clearInterval(poll);
-				resolve(data);
-			};
-			const maxWait = isHeadless ? 10000 : 60000;
-			watchdog = setTimeout(() => finish({ error: 'Timed out waiting for chapter pages' }), maxWait);
-			const poll = setInterval(() => {
-				if (isHeadless) {
-					const hasWaf = document.querySelector('iframe[src*="@waf/challenge"], iframe[src*="challenges.cloudflare.com"], iframe[src*="turnstile"], div#cf-turnstile, .cf-turnstile, #challenge-stage, #challenge-form');
-					const isCfTitle = /Just a moment|Attention Required|Cloudflare/i.test(document.title || '');
-					if (hasWaf || isCfTitle) {
-						finish({ error: 'Timed out waiting for chapter pages (Cloudflare challenge detected)' });
-						return;
-					}
-				}
-				const holder = window.__comixPagesHolder;
-				if (!holder) return;
-				const base = String(holder.baseUrl || '').replace(/\/$/, '');
-				const links = [];
-				for (let i = 0; i < holder.items.length; i++) {
-					const item = holder.items[i];
-					let url = item.url.startsWith('http') ? item.url : base + '/' + item.url.replace(/^\//, '');
-					const isV3 = (item.s === 1) || url.includes('?v3') || url.includes('&v3');
-					const isLegacy = !isV3 && ((i + 1) % 4 === 0);
-					if (isV3) {
-						if (!url.includes('v3')) {
-							url += (url.includes('?') ? '&' : '?') + 'v3';
+	let resultJSON = null;
+	for (let attempt = 0; attempt < 10; attempt++) {
+		try {
+			resultJSON = await page.evaluate(async (isHeadless) => {
+				return await new Promise((resolve) => {
+					let submitted = false;
+					let watchdog = null;
+					const finish = (data) => {
+						if (submitted) return;
+						submitted = true;
+						if (watchdog) clearTimeout(watchdog);
+						clearInterval(poll);
+						resolve(data);
+					};
+					const maxWait = isHeadless ? 10000 : 60000;
+					watchdog = setTimeout(() => finish({ error: 'Timed out waiting for chapter pages' }), maxWait);
+					const poll = setInterval(() => {
+						if (isHeadless) {
+							const hasWaf = document.querySelector('iframe[src*="@waf/challenge"], iframe[src*="challenges.cloudflare.com"], iframe[src*="turnstile"], div#cf-turnstile, .cf-turnstile, #challenge-stage, #challenge-form');
+							const isCfTitle = /Just a moment|Attention Required|Cloudflare/i.test(document.title || '');
+							if (hasWaf || isCfTitle) {
+								finish({ error: 'Timed out waiting for chapter pages (Cloudflare challenge detected)' });
+								return;
+							}
 						}
-					} else if (isLegacy) {
-						url += '#scrambled';
-					}
-					links.push(url);
-				}
-				finish({ links: links });
-			}, 100);
-		});
-	}, ]] .. headless_val .. [[);
+						const holder = window.__comixPagesHolder;
+						if (!holder) return;
+						const base = String(holder.baseUrl || '').replace(/\/$/, '');
+						const links = [];
+						for (let i = 0; i < holder.items.length; i++) {
+							const item = holder.items[i];
+							let url = item.url.startsWith('http') ? item.url : base + '/' + item.url.replace(/^\//, '');
+							const isV3 = (item.s === 1) || url.includes('?v3') || url.includes('&v3');
+							const isLegacy = !isV3 && ((i + 1) % 4 === 0);
+							if (isV3) {
+								if (!url.includes('v3')) {
+									url += (url.includes('?') ? '&' : '?') + 'v3';
+								}
+							} else if (isLegacy) {
+								url += '#scrambled';
+							}
+							links.push(url);
+						}
+						finish({ links: links });
+					}, 100);
+				});
+			}, ]] .. headless_val .. [[);
+			break;
+		} catch (e) {
+			const msg = String(e.message || e);
+			if (attempt < 9 && (msg.includes('Execution context was destroyed') || msg.includes('Cannot find context with specified id'))) {
+				await new Promise((r) => setTimeout(r, 1500));
+				continue;
+			}
+			throw e;
+		}
+	}
+
 	console.log(JSON.stringify(resultJSON));
 	]]
 end
