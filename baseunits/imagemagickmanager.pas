@@ -151,9 +151,17 @@ begin
     Exit;
   end;
 
-  FPathFound := True;
   CacheSupportedFormats;
   CacheCompressionTypes;
+
+  if (FSupportedFormats.Count = 0) or (FCompressionTypes.Count = 0) then
+  begin
+    MainForm.gbImageMagick.Hint := RS_ImageMagickNotFoundHint;
+    Logger.Send(Self.ClassName + ': ImageMagick returned no usable formats, path: ' + FMagickPath);
+    Exit;
+  end;
+
+  FPathFound := True;
 
   with MainForm do
   begin 
@@ -430,13 +438,17 @@ begin
 
       // Split line into parts (handles multiple spaces)
       Parts := Line.Split([' '], TStringSplitOptions.ExcludeEmpty);
-      if Length(Parts) < 3 then
+      if Length(Parts) < 2 then
       begin
         Continue;
       end;
 
       // Check capabilities are exactly 'rw-' or 'rw+'
-      Capabilities := Parts[2];
+      Capabilities := Parts[1];
+      if (Capabilities <> 'rw-') and (Capabilities <> 'rw+') and (Length(Parts) > 2) then
+      begin
+        Capabilities := Parts[2];
+      end;
       if (Capabilities <> 'rw-') and (Capabilities <> 'rw+') then
       begin
         Continue;

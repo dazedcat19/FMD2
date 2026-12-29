@@ -66,11 +66,16 @@ function _M.GetInfo()
 	local x = CreateTXQuery(HTTP.Document)
 	MANGAINFO.Title     = x.XPathString('//h1')
 	MANGAINFO.CoverLink = x.XPathString('//meta[@property="og:image"]/@content')
-	MANGAINFO.Authors   = x.XPathString('substring-before((//div[div/span="Author"])[1]/span, ",")')
-	MANGAINFO.Artists   = x.XPathString('replace(substring-after((//div[div/span="Artist"])[1]/span, ","), ",", ", ")')
-	MANGAINFO.Genres    = x.XPathStringAll('(//p[contains(@class, "mt-1 text-sm")]/text(), upper-case(substring((//div[div="Type"])[1]/div[2]/span[2], 1, 1)) || lower-case(substring((//div[div="Type"])[1]/div[2]/span[2], 2)))')
-	MANGAINFO.Status    = MangaInfoStatusIfPos(x.XPathString('(//div[div="Status"])[1]/div[2]/span[2]'), 'Ongoing', 'Completed', 'Hiatus|Paused', 'Dropped')
+	MANGAINFO.Genres    = x.XPathStringAll('(//a[contains(@href, "?browse&tag")], substring-before(//div[@class="l2-meta"]/span[1], " ·"), upper-case(substring((//div[div="Type"])[1]/div[2]/span[2], 1, 1)) || lower-case(substring((//div[div="Type"])[1]/div[2]/span[2], 2)))')
+	MANGAINFO.Status    = MangaInfoStatusIfPos(x.XPathString('substring-after(//div[@class="l2-meta"]/span[1], "· ")'), 'Ongoing', 'Completed', 'Hiatus|Paused', 'Dropped')
 	MANGAINFO.Summary   = x.XPathString('//p[@id="series-desc"]')
+
+	local authors = x.XPathString('(//div[div/span="Author"])[1]/span')
+	if authors == '' then x.XPathString('substring-before(substring-after(//p[@class="l2-by"], "By "), ".")') end
+	local artists = x.XPathString('(//div[div/span="Artist"])[1]/span')
+	if artists == '' then x.XPathString('replace(substring-after(//p[@class="l2-by"], ","), ",", ", ")') end
+	MANGAINFO.Authors   = authors
+	MANGAINFO.Artists   = artists
 
 	u = MODULE.RootURL .. '/?_chapters_html=1&series_slug=' .. slug
 

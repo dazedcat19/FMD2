@@ -1,32 +1,44 @@
 ----------------------------------------------------------------------------------------------------
--- Module Initialization
+-- Module Constants
 ----------------------------------------------------------------------------------------------------
 
-function Init()
-	local m = NewWebsiteModule()
-	m.ID                       = '4b211a869f1048f7ab0dc6a9dad608e3'
-	m.Name                     = 'Nanase Project'
-	m.RootURL                  = 'https://lmtos.net'
-	m.Category                 = 'Spanish'
-	m.OnGetNameAndLink         = 'GetNameAndLink'
-	m.OnGetInfo                = 'GetInfo'
-	m.OnGetPageNumber          = 'GetPageNumber'
-end
-
-----------------------------------------------------------------------------------------------------
--- Local Constants
-----------------------------------------------------------------------------------------------------
-
-local DirectoryPagination = '/series'
+local DirectoryPagination = '/series?page='
 local NextJs = require 'utils.nextjs'
 
 ----------------------------------------------------------------------------------------------------
 -- Event Functions
 ----------------------------------------------------------------------------------------------------
 
+-- Get the page count of the manga list of the current website.
+function GetDirectoryPageNumber()
+	local u = MODULE.RootURL .. DirectoryPagination .. 1
+
+	if not HTTP.GET(u) then return net_problem end
+
+	local roots = NextJs.GetRootObjects(HTTP.Document.ToString())
+	local data
+	for _, root in ipairs(roots) do
+		data = NextJs.FindObject(root, function(v)
+			return type(v) == 'table'
+				and v.mangas
+				and v.total
+		end)
+
+		if data then
+			break
+		end
+	end
+
+	local total = tonumber(data and data.total)
+	local page_size = tonumber(data and data.page_size) or 30
+	PAGENUMBER = math.ceil(total / page_size) or 1
+
+	return no_error
+end
+
 -- Get links and names from the manga list of the current website.
 function GetNameAndLink()
-	local u = MODULE.RootURL .. DirectoryPagination
+	local u = MODULE.RootURL .. DirectoryPagination .. (URL + 1)
 
 	if not HTTP.GET(u) then return net_problem end
 
@@ -43,6 +55,8 @@ function GetNameAndLink()
 		end
 	end
 
+	if not data then return no_error end
+
 	for _, manga in ipairs(data.mangas) do
 		LINKS.Add('manga/' .. manga.slug)
 		NAMES.Add(manga.title)
@@ -57,12 +71,22 @@ function GetInfo()
 
 	if not HTTP.GET(u) then return net_problem end
 
-	local roots = NextJs.GetRootObjects(HTTP.Document.ToString())
+	local s = HTTP.Document.ToString()
+	local x = CreateTXQuery(s)
+
+	MANGAINFO.Title     = x.XPathString('//meta[@property="og:title"]/@content')
+	MANGAINFO.AltTitles = x.XPathString('replace(//p[contains(@class, "alternatives")], " / ", ", ")')
+	MANGAINFO.CoverLink = x.XPathString('//meta[@property="og:image"]/@content')
+	MANGAINFO.Authors   = x.XPathString('//div[dt="Autor"]/dd')
+	MANGAINFO.Genres    = x.XPathStringAll('(//a[starts-with(@href, "/genero/")], //div[dt="Demografía"]/dd, //div[dt="Tipo"]/dd)')
+	MANGAINFO.Status    = MangaInfoStatusIfPos(x.XPathString('//div[dt="Estado"]/dd'), 'En emisión', 'Finalizado', 'Pausado')
+	MANGAINFO.Summary   = x.XPathString('//meta[@name="description"]/@content')
+
 	local data
-	for _, root in ipairs(roots) do
+	for _, root in ipairs(NextJs.GetRootObjects(s)) do
 		data = NextJs.FindObject(root, function(v)
 			return type(v) == 'table'
-				and v.manga
+				and v.mangaId
 				and v.chapters
 		end)
 
@@ -71,27 +95,13 @@ function GetInfo()
 		end
 	end
 
-	if not data then return no_error end
-
-	local manga = data.manga
-	MANGAINFO.Title     = manga.title
-	MANGAINFO.AltTitles = table.concat(manga.alternativeTitles or {}, ', ')
-	MANGAINFO.CoverLink = manga.coverImage
-	MANGAINFO.Authors   = manga.author
-	MANGAINFO.Genres    = table.concat(manga.genres or {}, ', ')
-	MANGAINFO.Status    = MangaInfoStatusIfPos(manga.status, 'ongoing', 'completed', 'paused')
-	MANGAINFO.Summary   = manga.description
-
-	local type = manga.type
-	if type then
-		MANGAINFO.Genres = (MANGAINFO.Genres ~= '' and MANGAINFO.Genres .. ', ' or '') .. type:gsub('^%l', string.upper)
-	end
-
-	local chapters = data.chapters
-	for i = #chapters, 1, -1 do
-		local ch = chapters[i]
-		MANGAINFO.ChapterLinks.Add('manga/' .. manga.slug .. '/' .. ch.slug)
-		MANGAINFO.ChapterNames.Add('Capítulo ' .. ch.number)
+	if data then
+		local slug = data.slug
+		for i = #data.chapters, 1, -1 do
+			local ch = data.chapters[i]
+			MANGAINFO.ChapterLinks.Add('manga/' .. slug .. '/' .. ch.slug)
+			MANGAINFO.ChapterNames.Add('Capítulo ' .. ch.number)
+		end
 	end
 
 	return no_error
@@ -106,12 +116,29 @@ function GetPageNumber()
 	local roots = NextJs.GetRootObjects(HTTP.Document.ToString())
 	for _, root in ipairs(roots) do
 		local chapter = NextJs.FindKey(root, 'chapter')
-		if chapter then
+		if type(chapter) == 'table' and chapter.pages then
 			for i = 1, #chapter.pages do
 				TASK.PageLinks.Add(chapter.pages[i])
 			end
+			break
 		end
 	end
 
-	return false
+	return true
+end
+
+----------------------------------------------------------------------------------------------------
+-- Module Initialization
+----------------------------------------------------------------------------------------------------
+
+function Init()
+	local m = NewWebsiteModule()
+	m.ID                       = '4b211a869f1048f7ab0dc6a9dad608e3'
+	m.Name                     = 'Nanase Project'
+	m.RootURL                  = 'https://nanaseproject.com'
+	m.Category                 = 'Spanish'
+	m.OnGetDirectoryPageNumber = 'GetDirectoryPageNumber'
+	m.OnGetNameAndLink         = 'GetNameAndLink'
+	m.OnGetInfo                = 'GetInfo'
+	m.OnGetPageNumber          = 'GetPageNumber'
 end
