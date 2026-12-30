@@ -210,17 +210,17 @@ sandbox.window = sandbox; sandbox.self = sandbox; sandbox.globalThis = sandbox;
       .map((pm) => 'const ' + (pm[2] || pm[1]) + '=globalThis.__mfRuntime[' + JSON.stringify(pm[1]) + '];').join('');
     if (!bindings) finish('MFERR:unparsed import bindings');
     const expPf = polySrc.match(/;?export\{[^}]*\};?\s*$/) || polySrc.match(/;?export\{[^}]*\};?/);
-    const polyBody = polySrc.replace(imp[0], '(function(){' + runtimeBody + '})();' + bindings)
+    const polyBody = polySrc.replace(imp[0], () => '(function(){' + runtimeBody + '})();' + bindings)
       .replace(expPf ? expPf[0] : /;?export\{[^}]*\};?/, ';');
 
-    // ---- run the VM chunk
+    // ---- run the VM chunk with ES module semantics (strict mode + undefined top-level this)
     vm.createContext(sandbox);
     vm.runInContext(`
       globalThis.__mfDPTargets = [];
       const __origDP = Object.defineProperty;
       Object.defineProperty = function (t, k, d) { try { globalThis.__mfDPTargets.push(t); } catch (e) {} return __origDP.call(Object, t, k, d); };
     `, sandbox);
-    try { new vm.Script(polyBody, { filename: 'polyfill.js' }).runInContext(sandbox); } catch (e) { console.error('body err:', e.message, ((e.stack || '').match(/polyfill\.js:\d+:\d+/g) || []).slice(0, 3).join(' ')); }
+    try { new vm.Script('"use strict";(function(){\n' + polyBody + '\n}).call(undefined);', { filename: 'polyfill.js' }).runInContext(sandbox); } catch (e) { console.error('body err:', e.message, ((e.stack || '').match(/polyfill\.js:\d+:\d+/g) || []).slice(0, 3).join(' ')); }
 
     // ---- find the VM registry
     const reg = vm.runInContext(`(function(){
