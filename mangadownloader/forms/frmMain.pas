@@ -727,6 +727,8 @@ type
     LastSearchWeb: Pointer;
     LastUserPickedSaveTo: String;
     LastViewMangaInfoSender: TObject;
+    LastViewMangaInfoModule: Pointer;
+    LastViewMangaInfoURL: String;
 
     CurrentFormLeft: Integer;
     CurrentFormTop: Integer;
@@ -4195,7 +4197,7 @@ begin
   if pcMain.ActivePage = tsFavorites then
   begin
     vtFavorites.Repaint;
-	if vtFavorites.SelectedCount > 0 then
+    if vtFavorites.SelectedCount > 0 then
       sbMain.Panels[0].Text := Format(RS_Selected, [vtFavorites.SelectedCount])
     else
       sbMain.Panels[0].Text := ''
@@ -4205,7 +4207,10 @@ begin
     if vtMangaList.SelectedCount > 0 then
       sbMain.Panels[0].Text := Format(RS_Selected, [vtMangaList.SelectedCount])
     else
-      sbMain.Panels[0].Text := ''
+      sbMain.Panels[0].Text := '';
+    // keep the address bar in sync with the current mirror option
+    if (LastViewMangaInfoModule <> nil) and (LastViewMangaInfoURL <> '') then
+      edURL.Text := TModuleContainer(LastViewMangaInfoModule).GetDisplayURL(LastViewMangaInfoURL);
   end
   else if pcMain.ActivePage = tsOption then
     LoadOptions;
@@ -5094,6 +5099,11 @@ procedure TMainForm.btOptionApplyClick(Sender: TObject);
 var
   oldOptionMaxParallel: Integer;
 begin
+  // commit the pending website settings edits (Options -> Websites ->
+  // Advanced) into the live module settings, this is the point where they
+  // actually take effect
+  if Assigned(WebsiteSettingsForm) then
+    WebsiteSettingsForm.ApplySettings;
   SaveOptions(True);
   oldOptionMaxParallel := OptionMaxParallel;
   ApplyOptions;
@@ -5664,7 +5674,9 @@ begin
   end;
 
   // set the UI
-  edURL.Text := FillHost(TModuleContainer(AModule).RootURL, ALink);
+  edURL.Text := FillHost(TModuleContainer(AModule).GetBaseURL, ALink);
+  LastViewMangaInfoModule := AModule;
+  LastViewMangaInfoURL := edURL.Text;
   pcMain.ActivePage := tsInformation;
   imCover.Picture.Assign(nil);
 
@@ -5734,6 +5746,8 @@ begin
       Lines.BeginUpdate;
       Lines.Clear;
       edURL.Text := mangaInfo.URL;
+      LastViewMangaInfoModule := mangaInfo.Module;
+      LastViewMangaInfoURL := mangaInfo.URL;
       AddTextToInfo(RS_InfoTitle, mangaInfo.Title);
       AddTextToInfo(RS_InfoAltTitles, mangaInfo.AltTitles);
       AddTextToInfo(RS_InfoAuthors, mangaInfo.Authors);
@@ -6059,11 +6073,11 @@ begin
       WriteInteger('connections', 'ConnectionTimeout', seOptionConnectionTimeout.Value);
       if DefaultUserAgent <> UserAgentDefault then
       begin
-	WriteString('connections', 'DefaultUserAgent', DefaultUserAgent);
+        WriteString('connections', 'DefaultUserAgent', DefaultUserAgent);
       end
       else
       begin
-	WriteString('connections', 'DefaultUserAgent', '');
+        WriteString('connections', 'DefaultUserAgent', '');
       end;
 
       // proxy
@@ -6205,12 +6219,12 @@ begin
         cbSelectManga.ItemIndex := 0;
 
         // Disable download manga list dialog when applying options:
-  	b := cbOptionShowDownloadMangalistDialog.Checked;
-	cbOptionShowDownloadMangalistDialog.Checked := False;
+        b := cbOptionShowDownloadMangalistDialog.Checked;
+        cbOptionShowDownloadMangalistDialog.Checked := False;
         cbSelectMangaEditingDone(cbSelectManga);
 
-	// Revert state back to like it was before:
-	cbOptionShowDownloadMangalistDialog.Checked := b;
+        // Revert state back to like it was before:
+        cbOptionShowDownloadMangalistDialog.Checked := b;
       end
       else
       begin

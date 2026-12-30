@@ -48,11 +48,13 @@ type
   TOverrideSettings = class
   private
     FSaveToPath: String;
+    FCustomDomain: String;
   public
     constructor Create;
     destructor Destroy; override;
   published
     property SaveToPath: String read FSaveToPath write FSaveToPath;
+    property CustomDomain: String read FCustomDomain write FCustomDomain;
   end;
 
   { TWebsiteModuleSettings }
@@ -87,7 +89,48 @@ type
     property OverrideSettings: TOverrideSettings read FOverrideSettings write FOverrideSettings;
   end;
 
+function CloneWebsiteModuleSettings(const ASettings: TWebsiteModuleSettings): TWebsiteModuleSettings;
+procedure AssignWebsiteModuleSettings(const ASource, ADest: TWebsiteModuleSettings);
+
 implementation
+
+uses fpjson, fpjsonrtti;
+
+{ deep copy of the whole settings object, used by the deferred (Apply gated)
+  editing of the website settings in the options dialog }
+function CloneWebsiteModuleSettings(const ASettings: TWebsiteModuleSettings): TWebsiteModuleSettings;
+begin
+  Result := TWebsiteModuleSettings.Create;
+  AssignWebsiteModuleSettings(ASettings, Result);
+end;
+
+{ copies all published properties from ASource into ADest, the same way they
+  are streamed to/from the settings file }
+procedure AssignWebsiteModuleSettings(const ASource, ADest: TWebsiteModuleSettings);
+var
+  js: TJSONStreamer;
+  jd: TJSONDeStreamer;
+  jo: TJSONObject;
+begin
+  if (ASource = nil) or (ADest = nil) then Exit;
+  js := TJSONStreamer.Create(nil);
+  try
+    jo := js.ObjectToJSON(ASource);
+    try
+      jd := TJSONDeStreamer.Create(nil);
+      try
+        jd.Options := jd.Options + [jdoIgnorePropertyErrors];
+        jd.JSONToObject(jo, ADest);
+      finally
+        jd.Free;
+      end;
+    finally
+      jo.Free;
+    end;
+  finally
+    js.Free;
+  end;
+end;
 
 { THTTPSettings }
 
@@ -119,6 +162,7 @@ end;
 procedure TWebsiteModuleSettings.StoreDefault;
 begin
   if FDefaultStored then Exit;
+  if ConnectionsQueue = nil then Exit; // edit copies have no queue of their own
   FDefaultMaxConnectionsLimit := ConnectionsQueue.MaxConnections;
   FDefaultStored := True;
 end;
@@ -127,6 +171,7 @@ procedure TWebsiteModuleSettings.SetEnabled(AValue: Boolean);
 begin
   if FEnabled = AValue then Exit;
   FEnabled := AValue;
+  if ConnectionsQueue = nil then Exit; // edit copies have no queue of their own
   if FEnabled then
   begin
     StoreDefault;
@@ -144,7 +189,7 @@ procedure TWebsiteModuleSettings.SetMaxConnectionLimit(AValue: Integer);
 begin
   if FMaxConnectionLimit = AValue then Exit;
   FMaxConnectionLimit := AValue;
-  if FEnabled then
+  if FEnabled and (ConnectionsQueue <> nil) then
   begin
     StoreDefault;
     if ConnectionsQueue.MaxConnections <> MaxConnectionLimit then

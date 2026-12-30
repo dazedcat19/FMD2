@@ -551,6 +551,7 @@ begin
           c.Modules.Add(TempModules[i]);
           Container := c;
           Module.RootURL := LowerCase(Module.RootURL);
+          Module.RegisterMirrorOption;
           if OnBeforeUpdateList <> '' then
             Module.OnBeforeUpdateList := @DoBeforeUpdateList;
           if OnAfterUpdateList <> '' then
@@ -948,6 +949,32 @@ begin
   end;
 end;
 
+function lua_getmirrorurls(L: Plua_State): Integer; cdecl;
+begin
+  lua_pushstring(L, TLuaWebsiteModule(luaClassGetObject(L)).Module.MirrorURLs.Text);
+  Result := 1;
+end;
+
+function lua_setmirrorurls(L: Plua_State): Integer; cdecl;
+begin
+  Result := 0;
+  TLuaWebsiteModule(luaClassGetObject(L)).Module.SetMirrorURLs(luaToString(L, 1));
+end;
+
+function lua_getrooturl(L: Plua_State): Integer; cdecl;
+begin
+  // MODULE.RootURL reflects the domain actually in use: the selected
+  // mirror, the custom domain, or the canonical root URL
+  lua_pushstring(L, TLuaWebsiteModule(luaClassGetObject(L)).Module.GetBaseURL);
+  Result := 1;
+end;
+
+function lua_setrooturl(L: Plua_State): Integer; cdecl;
+begin
+  Result := 0;
+  TLuaWebsiteModule(luaClassGetObject(L)).Module.RootURL := luaToString(L, 1);
+end;
+
 function lua_getaccountsupport(L: Plua_State): Integer; cdecl;
 begin
   lua_pushboolean(L, TLuaWebsiteModule(luaClassGetObject(L)).Module.AccountSupport);
@@ -996,7 +1023,7 @@ begin
     luaClassAddObject(L, MetaTable, Module.Guardian, 'Guardian', @luaCriticalSectionAddMetaTable);
     luaClassAddStringProperty(L, MetaTable, 'ID', @Module.ID);
     luaClassAddStringProperty(L, MetaTable, 'Name', @Module.Name);
-    luaClassAddStringProperty(L, MetaTable, 'RootURL', @Module.RootURL);
+    luaClassAddProperty(L, MetaTable, UserData, 'RootURL', @lua_getrooturl, @lua_setrooturl);
     luaClassAddStringProperty(L, MetaTable, 'Category', @Module.Category);
     luaClassAddIntegerProperty(L, MetaTable, 'MaxTaskLimit', @Module.MaxTaskLimit);
     luaClassAddIntegerProperty(L, MetaTable, 'MaxThreadPerTaskLimit', @Module.MaxThreadPerTaskLimit);
@@ -1027,6 +1054,7 @@ begin
 
     luaClassAddProperty(L, MetaTable, UserData, 'TotalDirectory', @lua_gettotaldirectory, @lua_settotaldirectory);
     luaClassAddProperty(L, MetaTable, UserData, 'AccountSupport', @lua_getaccountsupport, @lua_setaccountsupport);
+    luaClassAddProperty(L, MetaTable, UserData, 'MirrorURLs', @lua_getmirrorurls, @lua_setmirrorurls);
 
     luaClassAddFunction(L, MetaTable, UserData, methods);
 

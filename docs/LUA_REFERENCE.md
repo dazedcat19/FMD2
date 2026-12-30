@@ -13,6 +13,7 @@ Reference for writing and maintaining Lua website modules for Free Manga Downloa
     - [Module ID](#module-id)
     - [MODULE Object (TModuleContainer)](#module-object-tmodulecontainer)
     - [User Options](#user-options)
+    - [Mirror Sites](#mirror-sites)
     - [Multi-Directory Sites](#multi-directory-sites)
 - [4. Event Handlers](#4-event-handlers)
     - [Handler Reference](#handler-reference)
@@ -178,6 +179,7 @@ function Init()
     -- m.AccountSupport           = true
     -- m.SortedList               = true
     -- m.TotalDirectory           = number_of_categories
+    -- m.MirrorURLs               = 'https://mirror1.website.com, mirror2.website.com'  -- mirror domains, see Mirror Sites
 end
 ```
 
@@ -278,7 +280,8 @@ The `On...` properties that register event handlers are listed in the [Handler R
 |----------|------|--------|-------------|
 | `MODULE.ID` | String | Read/Write | Module's unique identifier, **assigned once in `Init()` and never changed** — by convention a GUID/UUID created with a GUID generator and stripped of the hyphens — 32 hexadecimal characters, e.g. `56473ae447f04cee93683d7404b32e60`. The format is not validated, but the ID must be unique among all modules and must never change after release. See [Module ID](#module-id) |
 | `MODULE.Name` | String | Read/Write | Module display name — set once in `Init()`; writing it later changes the list entry but not the stored website name |
-| `MODULE.RootURL` | String | Read/Write | Website root URL — set once in `Init()` |
+| `MODULE.RootURL` | String | Read/Write | Base URL actually in use — the selected mirror, the custom domain, or the canonical root URL (set in `Init()`); see [Mirror Sites](#mirror-sites) |
+| `MODULE.MirrorURLs` | String | Read/Write | Mirror domain list, comma/semicolon/tab/space/newline separated (protocol optional, defaults to `https://`) — see [Mirror Sites](#mirror-sites) |
 | `MODULE.Category` | String | Read/Write | Module category (English, Vietnamese, etc.) — set once in `Init()` |
 | `MODULE.MaxTaskLimit` | Integer | Read/Write | Maximum concurrent tasks for this module |
 | `MODULE.MaxThreadPerTaskLimit` | Integer | Read/Write | Maximum threads per task |
@@ -328,6 +331,72 @@ local timeout = tonumber(MODULE.GetOption('timeout') or '60')
 local show_group = MODULE.GetOption('showgroup')
 local image_size = MODULE.GetOption('imagesize')
 ```
+
+### Mirror Sites
+
+Some websites are reachable under several domains. Instead of creating one
+module per domain, declare the extra domains once with `MODULE.MirrorURLs` and
+let the host application handle the rest.
+
+```lua
+function Init()
+    local m = NewWebsiteModule()
+    m.ID         = '...'
+    m.Name       = 'Website Name'
+    m.RootURL    = 'https://website.com'  -- default/canonical domain
+    m.MirrorURLs = 'https://mirror.website.com, mirror2.website.com'
+    m.Category   = 'Category-Name'
+    ...
+end
+```
+
+What the host application does with the list:
+
+- **Recognition** - a link from any declared mirror (pasted into the address
+  bar, drag & dropped, or imported from a favorites list) resolves to the
+  module, exactly like a `RootURL` link does. A user-defined
+  **custom domain** is recognized as well.
+- **Options** - a built-in **Website mirror** combobox is added to the
+  module's options: the `RootURL` and every declared mirror. The selection is
+  persisted with the module options.
+- **Custom domain** - the custom domain is entered in the website's advanced
+  settings (`CustomDomain`, right below `SaveToPath`) and is available
+  for **every** module, not only the ones declaring mirrors. It takes
+  **priority** over the mirror selection: while active, the module is routed
+  to the custom domain regardless of the combobox. When set, pasted links
+  on that domain are always recognized.
+- **Routing** - when a mirror (or the custom domain) is selected, every HTTP
+  request of the module is transparently re-anchored to that domain, including
+  manga list updates, manga info, downloads, images and website bypass
+  requests. For modules **without** declared mirrors, entering a custom domain
+  in the advanced settings routes the module there directly. No changes to the
+  event handlers are needed.
+- **Address bar** - displayed links follow the selection: links pasted from
+  any mirror are normalized to the `RootURL` by default, and shown under the
+  selected mirror domain when one is active. `MANGAINFO.URL` follows the same
+  rule.
+
+Notes for module developers:
+
+- Keep `RootURL` pointing at the canonical/default domain and put only the
+  *extra* domains into `MirrorURLs`. Entries equal to `RootURL` are ignored.
+- The protocol is optional (`mirror2.website.com` is stored as
+  `https://mirror2.website.com`); entries are lowercased and deduplicated.
+- Inside Lua callbacks, `MODULE.RootURL` returns the domain actually in use —
+  the selected mirror, the custom domain, or the canonical root URL. Modules
+  that build URLs from `MODULE.RootURL` follow the mirror selection
+  automatically, with no special handling:
+
+```lua
+function GetInfo()
+    -- MODULE.RootURL already reflects the active mirror / custom domain
+    if not HTTP.GET(MODULE.RootURL .. '/manga') then return net_problem end
+    ...
+end
+```
+
+- `MODULE.MirrorURLs` is completely optional: modules that do not set it keep
+  the plain single-domain behavior.
 
 ### Multi-Directory Sites
 
