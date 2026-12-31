@@ -46,13 +46,13 @@ end
 
 -- Solve the challenge.
 local function SolveChallenge(challenge)
-	local seed = tostring(challenge.seed or '')
+	local seed = challenge.seed or ''
 	local difficulty = tonumber(challenge.difficulty) or 12
 	if #seed ~= 32 or not seed:match('^%x+$') or difficulty ~= 12 then return nil end
 
 	for n = 0, 2000000 do
-		if crypto.SHA256Hex(seed .. tostring(n)):sub(1, 3) == '000' then
-			return tostring(n)
+		if crypto.SHA256Hex(seed .. n):sub(1, 3) == '000' then
+			return n
 		end
 	end
 
@@ -86,6 +86,110 @@ local function GrantExpiry(grant)
 	if not iat or not ttl then return fallback end
 
 	return iat + ttl - 60
+end
+
+-- Decode the encrypted 'resources' list from the reader access response into the real image URLs.
+local function DecodeResources(resources, ticket)
+	if not resources or resources:sub(1, 2) ~= '2.' then return nil end
+	if not ticket or #ticket < 65 then return nil end
+
+	local signature = ticket:sub(-64)
+	if ticket:sub(-65, -65) ~= '.' or not signature:match('^[0-9a-f]+$') then return nil end
+
+	local key = crypto.HexToStr(signature)
+	if key == '' or #key ~= 32 then return nil end
+
+	local raw = crypto.DecodeBase64URL(resources:sub(3))
+	if raw == '' or #raw == 0 then return nil end
+
+	local bytes = {}
+	for i = 1, #raw do
+		bytes[i] = string.char(raw:byte(i) ~ key:byte((i - 1) % 32 + 1))
+	end
+
+	local ok, packed = pcall(json.decode, table.concat(bytes))
+	if not ok or not packed or #packed ~= 3 or packed[3] ~= signature then return nil end
+
+	local prefixes, entries = packed[1], packed[2]
+	if not prefixes or not entries or #entries == 0 then return nil end
+
+	local urls = {}
+	for _, entry in ipairs(entries) do
+		if not entry or #entry ~= 2 then return nil end
+		local idx = tonumber(entry[1])
+		if not idx or idx ~= math.floor(idx) or idx < 0 or idx >= #prefixes then return nil end
+		if not prefixes[idx + 1] or not entry[2] then return nil end
+		urls[#urls + 1] = prefixes[idx + 1] .. entry[2]
+	end
+
+	if #urls == 0 then return nil end
+	return urls
+end
+
+-- Remove decoy entries from a plain image list.
+local function FilterLayoutImages(images, layout)
+	if not images or #images == 0 then return nil end
+	if not layout then return images end
+	if not layout or not layout:match('^1%.[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]$') then return nil end
+
+	local seed = tonumber(layout:sub(3), 16) & 0xFFFFFFFF
+
+	local function amount(x)
+		if x < 1 then return 0
+		elseif x <= 5 then return 1
+		elseif x <= 20 then return 2 end
+		return 3 + (seed & 1)
+	end
+
+	local n, k = 0, 0
+	for d = 1, 4 do
+		local size = #images - d
+		if size > 0 and amount(size) == d then
+			n, k = size, d
+			break
+		end
+	end
+	if n == 0 then return nil end
+
+	local state = seed ~= 0 and seed or 0x9e3779b9
+	local span = n - 1
+	local gaps = {}
+
+	local function step()
+		state = (state ~ (state << 13)) & 0xFFFFFFFF
+		state = state ~ (state >> 17)
+		state = (state ~ (state << 5)) & 0xFFFFFFFF
+		return state
+	end
+
+	for i = 0, k - 1 do
+		local gap
+		if n == 1 then
+			gap = 1
+		else
+			local lo = 1 + math.floor(i * span / k)
+			local hi = math.floor((i + 1) * span / k)
+			if hi >= lo then gap = lo + step() % (hi - lo + 1) end
+		end
+		if gap then gaps[gap + i + 1] = true end
+	end
+
+	local urls = {}
+	for index, url in ipairs(images) do
+		if not gaps[index] then urls[#urls + 1] = url end
+	end
+
+	if #urls == 0 then return nil end
+	return urls
+end
+
+-- Extract the real image links from a reader access response.
+local function ExtractImageLinks(data, page)
+	if not data then return nil end
+	if data.resources then
+		return DecodeResources(data.resources, page)
+	end
+	return FilterLayoutImages(data.images, data.layout)
 end
 
 ----------------------------------------------------------------------------------------------------
@@ -136,12 +240,6 @@ end
 
 -- Get the page count and/or page links for the current chapter.
 function GetPageNumber()
-	local rev = tonumber(require 'fmd.env'.Revision)
-	if rev < 7007 then
-		print('Require FMD2 revision 7007 and later')
-		print('Revision ' .. rev .. ' detected')
-		return false
-	end
 	local u = MaybeFillHost(MODULE.RootURL, URL)
 
 	if not HTTP.GET(u) then return false end
@@ -170,13 +268,14 @@ function GetPageNumber()
 			if not data then return false end
 		end
 
-		if #data.images > 0 then
-			if data.grant and data.grant.token ~= '' then
+		local urls = ExtractImageLinks(data, cfg.page)
+		if urls and #urls > 0 then
+			if data.grant and data.grant.token and data.grant.token ~= '' then
 				MODULE.Storage['reader_sid'] = sid
 				MODULE.Storage['reader_grant'] = data.grant.token
 				MODULE.Storage['reader_grant_exp'] = GrantExpiry(data.grant.token)
 			end
-			for _, v in ipairs(data.images) do
+			for _, v in ipairs(urls) do
 				TASK.PageLinks.Add(v)
 			end
 			return true
