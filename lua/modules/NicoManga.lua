@@ -25,15 +25,24 @@ local function DecodeChaoticPayload(payload)
 end
 
 local function FetchChaoticData(html)
-	local key = html:match('payloadKey\\?":\\?"(%w+_%w+)')
-	if not key then return nil end
+	local payload = nil
 
-	if not HTTP.GET(MODULE.RootURL .. '/ad-frame/data?k=' .. key) then return nil end
+	if html:match('\\?"_deferred\\?":\\?"?true') then
+		local key = html:match('payloadKey\\?":\\?"(%w+_%w+)')
+		if key and HTTP.GET(MODULE.RootURL .. '/ad-frame/data?k=' .. key) then
+			local data = require 'utils.json'.decode(HTTP.Document.ToString())
+			if data then payload = data.chaotic_payload end
+		end
+	end
 
-	local data = require 'utils.json'.decode(HTTP.Document.ToString())
-	if not data or not data.chaotic_payload then return nil end
+	if not payload then
+		local ref = html:match('chaotic_payload\\?":\\?"%$(.-)\\?"')
+		payload = html:match(ref .. ':T%x+,%"%]%)</script><script>self%.__next_f%.push%(%[1,%"([^"]+)')
+	end
 
-	return DecodeChaoticPayload(data.chaotic_payload)
+	if not payload then return nil end
+
+	return DecodeChaoticPayload(payload)
 end
 
 ----------------------------------------------------------------------------------------------------
