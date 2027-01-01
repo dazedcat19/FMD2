@@ -10,8 +10,7 @@ uses
   LuaMangaCheck, LuaHTTPSend, LuaWebsiteModuleHandler, LuaWebsiteModules, uData,
   LuaUtils, uBaseUnit, uDownloadsManager, LuaDownloadTask, httpsendthread,
   BaseThread, StrUtils, frmCustomMessageDlg, frmCustomColor, StatusBarDownload,
-  FMDOptions, VirtualTrees,
-  {$ifdef luajit}lua{$else}{$ifdef lua54}lua54{$else}lua53{$endif}{$endif};
+  FMDOptions, VirtualTrees, lua55;
 
 type
   TTestResult = record
